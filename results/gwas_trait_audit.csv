@@ -1,0 +1,60 @@
+family,DISEASE/TRAIT,n_assoc
+ageing,Telomere length,588
+ageing,Telomere length (principal component 1),403
+ageing,Leukocyte telomere length,294
+ageing,Frailty (Factor 3 - Multimorbidity),186
+ageing,Frailty (Factor 4 - Metabolic Problems),95
+ageing,Youthful appearance (self-reported),81
+ageing,Intrinsic epigenetic age acceleration,73
+ageing,Frailty (Factor 5 - Poorer Cognition),60
+ageing,Frailty (General Factor),48
+ageing,Telomere length (principal component 1) (dominant genetic model),46
+ageing,DNA methylation PhenoAge acceleration,34
+ageing,DNA methylation Hannum age acceleration,32
+ageing,Telomere length (principal component 2),28
+ageing,DNA methylation GrimAge acceleration,22
+ageing,Telomere length (principal component 1) (genotypic model),21
+ageing,Frailty index,14
+ageing,Biological age (PhenoAge),11
+ageing,Frailty (Factor 6 - Disability),10
+ageing,Facial wrinkles (under eye),9
+ageing,Skin aging measurement,7
+ageing,Facial wrinkles (crow's feet),6
+ageing,Hospital frailty risk score,6
+ageing,Frailty (Factor 1 - Limited Social Support),5
+ageing,Biological age (BioAge),4
+ageing,Extrinsic epigenetic age acceleration,4
+ageing,Frailty (Factor 2 - Unhealthy Lifestyle),4
+ageing,Skin aging (microtopography measurement),4
+ageing,Biological age gap,2
+ageing,Physiological aging rate,2
+ageing,Epigenetic age acceleration in alcohol use disorder,1
+ageing,Forced expiratory volume decline (log-difference score),1
+ageing,Forced expiratory volume decline (residual change score),1
+ageing,Height decline (difference score),1
+ageing,Height decline (log-difference score),1
+ageing,Height decline (residual change score),1
+ageing,Naive T-cell telomere length,1
+ageing,Physical decline (log-difference score),1
+ageing,Telomere length x n-3 polyunsaturated fatty acid level interaction,1
+ageing,Wrinkles in outer corners of eyes (under 59 years),1
+longevity,"Aging traits (healthspan, parental lifespan or longevity) (multivariate analysis)",24
+longevity,"Parental longevity (combined parental attained age, Martingale residuals)",23
+longevity,Parental lifespan,17
+longevity,Longevity,15
+longevity,Parental longevity (father's age at death or father's attained age),14
+longevity,Parental longevity (father's attained age),14
+longevity,Lifespan,11
+longevity,Parental longevity (father's age at death),9
+longevity,Longevity (100 years and older),8
+longevity,Parental longevity (combined parental age at death),7
+longevity,Parental longevity (both parents in top 10%),6
+longevity,Parental longevity (mother's attained age),6
+longevity,Longevity (age >90th survival percentile),5
+longevity,Longevity (age >99th survival percentile),5
+longevity,Parental longevity (mother's age at death or mother's attained age),5
+longevity,Longevity (90 years and older),3
+longevity,Parental longevity (mother's age at death),3
+longevity,Healthspan,2
+longevity,Parental extreme longevity (95 years and older),2
+longevity,Longevity (85 years and older),1
