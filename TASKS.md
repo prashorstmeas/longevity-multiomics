@@ -38,4 +38,4 @@
 - [ ] Add a larger age-EWAS (EWAS Catalog was returning 503 on 10/10/2026)
 - [ ] Direction: try mammal-only training (mouse + GenAge-human mammal evidence) once more labels exist
 - [ ] Manual literature review of the bold low-literature candidates (HSD17B12, DNAJB4, RIMKLB, PLCB2, KLHL6, MAPK6, OXCT1)
-- [ ] Push to GitHub (awaiting go-ahead)
+- [x] Push to GitHub (private repo, 10/10/2026)
