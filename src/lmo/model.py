@@ -82,8 +82,9 @@ def _propagation(rwr: RWR, genes: pd.Index, seeds: dict[str, set[str]], train: p
             s = seed_set - set(held_genes)
             mask = np.zeros(len(genes), bool)
             mask[pos[list(s)].to_numpy()] = True
-            scale = (len(s) / len(seed_set)) if len(seed_set) > 0 else 1.0
-            out.loc[held_genes, name] = rwr(mask)[pos[held_genes].to_numpy()] * scale
+            # No rescaling: RWR normalises the restart vector, so scores are already
+            # on the same per-unit-mass scale as the full-seed run used for test genes.
+            out.loc[held_genes, name] = rwr(mask)[pos[held_genes].to_numpy()]
     return np.log10(out + 1e-3)
 
 

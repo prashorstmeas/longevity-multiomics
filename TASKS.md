@@ -39,3 +39,12 @@
 - [ ] Direction: try mammal-only training (mouse + GenAge-human mammal evidence) once more labels exist
 - [ ] Manual literature review of the bold low-literature candidates (HSD17B12, DNAJB4, RIMKLB, PLCB2, KLHL6, MAPK6, OXCT1)
 - [x] Push to GitHub (private repo, 10/10/2026)
+
+## Review of 59ff54c (Gemini-assisted edit, 16/10/2026)
+- [x] Ablate RWR changes: group-aware inner folds explain the community-CV rise (0.65 -> 0.71); per-seed rescale is noise
+- [x] Remove per-seed rescale from `_propagation` (RWR already normalises restart mass)
+- [x] Proteomics evidence: rank within SomaScan-measured proteins, zero |z| < 1.96, drop ProtAge from the score
+- [x] Test for proteomics scoring; fix comment in group-CV test
+- [x] Rerun pipeline, annotation and figures
+- [x] Correct README claims (within-community share, BRD1 trait, ATXN2 associations, p_long cut-off) against new results
+- [x] Commit lockfile + fixes, push

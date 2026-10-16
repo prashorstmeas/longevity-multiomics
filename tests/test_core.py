@@ -43,7 +43,7 @@ def test_string_rescoring_matches_single_channel():
 
 
 def test_propagation_respects_cv_groups():
-    # 5 disconnected pairs (communities 0..4), each with 1 positive and 1 negative gene.
+    # 10 disconnected pairs (communities 0..9), each with 1 positive and 1 negative gene.
     # With cv_groups passed, inner folds hold out whole pairs, so the negative member of a
     # pair never receives RWR seed mass from its own pair's positive member.
     n = 20
@@ -58,6 +58,24 @@ def test_propagation_respects_cv_groups():
     out = _propagation(rwr, genes, seeds, genes, y, 5, 0, cv_groups=cv_groups)
     floor = np.log10(1e-3)
     assert np.allclose(out["s"], floor)
+
+
+def test_label_free_proteomics_ranks_within_measured_and_ignores_protage():
+    from lmo.integrate import label_free_score
+    n = 21  # 20 measured proteins with |z| from 0 to 4, plus one unmeasured ProtAge member
+    X = pd.DataFrame(0.0, index=[f"g{i}" for i in range(n)], columns=[
+        "gwas_longevity_max_mlogp", "gwas_ageing_max_mlogp", "gtex_age_meta_z", "palmer_age_signed",
+        "senescence_signature_signed", "epi_chrono_n_cpgs", "epi_mortality_n_cpgs", "epi_causal_n_cpgs",
+        "epi_n_probes_on_gene", "prot_age_z", "prot_measured", "prot_protage_member"])
+    X["prot_age_z"] = np.r_[np.linspace(0, 4, 20), np.nan]
+    X["prot_measured"] = [1] * 20 + [0]
+    X["prot_protage_member"] = [0] * 20 + [1]
+    ev = label_free_score(X)["ev_proteomics"]
+    sig = X["prot_age_z"].abs() >= 1.96
+    assert (ev[~sig & (X["prot_measured"] == 1)] == 0).all()
+    # Significant proteins keep their within-platform percentile (rank / 20), not a genome-wide one.
+    assert ev[sig].tolist() == pytest.approx([(i + 1) / 20 for i in range(20) if sig.iloc[i]])
+    assert pd.isna(ev.iloc[-1])
 
 
 def test_gwas_select_associations_preserves_parental_lifespan_exception():
