@@ -69,7 +69,9 @@ def label_free_score(X: pd.DataFrame) -> pd.DataFrame:
     """Per-layer ageing evidence as rank percentiles, averaged. Uses no labels.
 
     Genes without evidence in a count-type layer score 0 for that layer; genes not
-    measured on the proteomic platform are skipped for that layer.
+    measured on the proteomic platform (and not in ProtAge) are skipped for that
+    layer, while measured genes with non-significant age change (|z| < 1.96) score 0
+    so SomaScan platform coverage alone does not inflate the mean score.
     """
     ev = pd.DataFrame(index=X.index)
     ev["ev_genomics"] = _pct(X[["gwas_longevity_max_mlogp", "gwas_ageing_max_mlogp"]].max(axis=1))
@@ -79,7 +81,11 @@ def label_free_score(X: pd.DataFrame) -> pd.DataFrame:
     ev["ev_transcriptomics"] = tx.fillna(0).max(axis=1)
     epi = X[["epi_chrono_n_cpgs", "epi_mortality_n_cpgs", "epi_causal_n_cpgs"]].sum(axis=1)
     ev["ev_epigenomics"] = _pct(epi / np.sqrt(X["epi_n_probes_on_gene"].clip(lower=1)))
-    ev["ev_proteomics"] = _pct(X["prot_age_z"].abs(), fill=None).where(X["prot_measured"] == 1)
+    prot_z = X["prot_age_z"].abs().where(X["prot_age_z"].abs() >= 1.96, 0.0)
+    prot_pct = _pct(prot_z, fill=0.0).where(X["prot_measured"] == 1)
+    ev["ev_proteomics"] = np.maximum(prot_pct.fillna(0.0), X["prot_protage_member"]).where(
+        (X["prot_measured"] == 1) | (X["prot_protage_member"] == 1)
+    )
     ev["label_free_score"] = ev.mean(axis=1, skipna=True)
     ev["n_layers_with_evidence"] = (ev[["ev_genomics", "ev_transcriptomics", "ev_epigenomics",
                                         "ev_proteomics"]] >= 0.9).sum(axis=1)

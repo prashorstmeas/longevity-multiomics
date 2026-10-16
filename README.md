@@ -10,13 +10,13 @@ experimentally manipulated longevity genes from model organisms.
 
 ## Summary
 
-| Question | Answer (this run, 10/10/2026) |
+| Question | Answer (this run, 16/10/2026) |
 |---|---|
-| Can the integrated model find longevity genes? | AUROC 0.77 ± 0.01 (gene-level CV); **0.65 ± 0.03 when whole network communities are held out**. AUPRC 0.23 at 6.6% prevalence. |
+| Can the integrated model find longevity genes? | AUROC 0.77 ± 0.01 (gene-level CV); **0.71 ± 0.01 when whole network communities are held out** (vs 0.63 ± 0.02 for omics-only). AUPRC 0.23 at 6.6% prevalence. |
 | Which layers carry the signal? | Mostly the interactome (guilt-by-association), then LoF/missense constraint. Human ageing omics layers add little *for predicting model-organism labels* (permutation ΔAUROC ≤ 0.008). |
-| Do human ageing signals align with model-organism longevity genes? | Only weakly, and **in proportion to evolutionary distance**: label-free human evidence AUROC 0.587 (mouse) > 0.552 (fly) > 0.515 (worm) > 0.494 (yeast). |
-| Can pro vs anti direction be predicted? | Within CV 0.75, but 0.55 with communities held out and **0.50 (95% CI 0.39–0.60) when transferring invertebrate labels to mouse**. Direction calls are low-confidence hypotheses. |
-| Do novel candidates validate on held-out evidence? | Yes for "longevity-relevant", not direction. On GenAge-human genes with mammal/human/cell evidence (never used for training), the convergence ranking puts 7 in its top 500 versus 0.66 expected (AUROC 0.79). |
+| Do human ageing signals align with model-organism longevity genes? | Only weakly, and **in proportion to evolutionary distance**: label-free human evidence AUROC 0.589 (mouse) > 0.559 (fly) > 0.515 (worm) > 0.497 (yeast). |
+| Can pro vs anti direction be predicted? | Within CV 0.75, but 0.58 with communities held out and **0.52 (95% CI 0.42–0.62) when transferring invertebrate labels to mouse**. Direction calls are low-confidence hypotheses. |
+| Do novel candidates validate on held-out evidence? | Yes for "longevity-relevant", not direction. On GenAge-human genes with mammal/human/cell evidence (never used for training), the convergence ranking puts 7 in its top 500 versus 0.66 expected (AUROC 0.81). |
 
 The main output is a ranked list of **convergent novel candidates**
 ([results/novel_candidates_convergent_top100.csv](results/novel_candidates_convergent_top100.csv)).
@@ -47,17 +47,17 @@ Universe: 17,849 conserved genes            Epigenome      Genes carrying CpGs o
 
 ### Leakage controls (the part that matters most)
 
-1. **Fold-safe network propagation.** Random-walk-with-restart scores are recomputed in every outer fold from training seeds only. Training genes get their own scores from an inner 5-fold split, so a gene's label never seeds its own feature. A unit test enforces this ([tests/test_core.py](tests/test_core.py)).
+1. **Fold-safe and group-safe network propagation.** Random-walk-with-restart scores are recomputed in every outer fold from training seeds only. Training genes get their own scores from an inner 5-fold split (matching the outer grouping when communities are held out, and rescaled to match per-seed restart mass), so a gene's label or held-out module never seeds its own feature. Unit tests enforce this ([tests/test_core.py](tests/test_core.py)).
 2. **No literature-derived edges.** STRING combined scores are rebuilt from the non-text-mining channels, using STRING's own prior-correction formula. Co-mention in the ageing literature would otherwise leak "already studied" into a novelty search.
 3. **Curated candidate-gene resources are excluded from the primary model.** LongevityMap and CellAge rest on hypothesis-driven studies, and their gene choice was often informed by model-organism results. They appear only in a sensitivity analysis, where they added just +0.005 AUROC.
 4. **Training universe restricted to conserved genes.** Without this, the model would learn "has an orthologue" rather than "regulates longevity".
-5. **Community-held-out CV.** Louvain communities on the network are held out whole. This exposes how much performance comes from shared complexes, such as the cytosolic ribosome.
+5. **Community-held-out CV.** Louvain communities on the network are held out whole in both outer and inner RWR folds. This exposes how much performance comes from shared complexes, such as the cytosolic ribosome.
 6. **Cross-species transfer test.** Train on yeast/worm/fly only, test on mouse-supported genes.
 
 ### Candidate selection
 
 - `convergence_score` = √(model-score percentile × label-free human-evidence percentile).
-- Candidates must have top-decile human evidence in at least one layer.
+- Candidates must have top-decile human evidence in at least one layer (with non-significant SomaScan age fluctuations $|z| < 1.96$ zeroed out so platform coverage alone does not inflate the label-free score).
 - `family_already_labelled` flags genes in an HGNC group where ≥ 2 members and ≥ 20% of members are labelled. These are excluded from the convergent list.
 - In the unfiltered model-only top 100, 48 genes had this flag (mostly ribosomal proteins and Pol II subunits).
 
@@ -69,34 +69,36 @@ Universe: 17,849 conserved genes            Epigenome      Genes carrying CpGs o
 
 ![CV performance](figures/fig2_cv_performance.png) ![Layer importance](figures/fig3_layer_importance.png)
 
-The supervised signal is dominated by the interactome. With communities held out, omics-only models still reach AUROC 0.63, most likely carried by constraint and breadth of expression, which mark broadly expressed, essential-like genes. Within labelled genes, pro-longevity genes have lower network degree and are more often **up**-regulated with age in GTEx (Mann-Whitney AUC 0.56, q = 0.009). That pattern fits compensatory up-regulation of protective pathways.
+The supervised signal is dominated by the interactome. Holding out whole Louvain communities drops the full model from AUROC 0.77 to 0.71, while omics-only models reach AUROC 0.63 under the same community-held-out split—showing that almost half of the interactome's apparent boost over omics (0.77 vs 0.63) comes from within-community guilt-by-association, while the remaining signal reflects cross-community pathway connectivity, constraint and breadth of expression. Within labelled genes, pro-longevity genes have lower network degree and are more often **up**-regulated with age in GTEx (Mann-Whitney AUC 0.56, q = 0.009). That pattern fits compensatory up-regulation of protective pathways.
 
 ![Direction transfer](figures/fig4_direction_transfer.png)
 
 ### Top convergent novel candidates
 
-`p_long` is the out-of-fold model score. `human pct` is the percentile of the label-free human evidence. Direction is the Task B lean, with P(pro) in brackets; the prior P(pro) is 0.37. Treat direction as a hypothesis (see transfer test above). `PubMed` counts title/abstract hits for the gene plus ageing terms; * marks an ambiguous symbol.
+`p_long` is the out-of-fold model score (with its genome-wide percentile `pct_long` in brackets; because the positive-unlabelled base rate is 6.6%, `p_long ≥ 0.28` is already above the 95th percentile). `human pct` is the percentile of the label-free human evidence. Direction is the Task B lean, with P(pro) in brackets; the prior P(pro) is 0.37. Treat direction as a hypothesis (see transfer test above). `PubMed` counts title/abstract hits for the gene plus ageing terms; * marks an ambiguous symbol.
 
-| Gene | p_long | human pct | Direction lean | Human omics evidence | Lead ageing/longevity GWAS trait | PubMed |
+| Gene | p_long (pct) | human pct | Direction lean | Human omics evidence | Lead ageing/longevity GWAS trait | PubMed |
 |---|---|---|---|---|---|---|
-| RUNX2 | 0.64 | 0.999 | pro (0.88) | GTEx z=+9.3 (6 tissues ↑); 1 mortality-clock CpG | Youthful appearance | 473 |
-| ASPA | 0.39 | 0.999 | anti (0.11) | Palmer signature ↑; chrono + mortality clock CpGs | DNAm PhenoAge acceleration | 16 |
-| SOCS3 | 0.37 | 0.978 | pro (0.69) | Plasma protein z=+10.1 with age; 3 mortality-clock CpGs; Palmer ↑ | – | 83 |
-| FKBP5 | 0.35 | 0.980 | uncertain | GTEx z=+7.7; Palmer ↑; down in senescence | – | 49 |
-| SLIT2 | 0.32 | 0.986 | pro (0.75) | GTEx z=+3.4; down in senescence | Frailty (metabolic) | 13 |
-| EPHX1 | 0.39 | 0.973 | anti (0.13) | GTEx z=+5.9; Palmer ↑; 1 AdaptAge CpG | – | 6 |
-| CCNF | 0.36 | 0.971 | uncertain | GTEx z=−4.2; down in senescence | – | 8 |
-| AOX1 | 0.47 | 0.961 | anti (0.14) | GTEx z=+4.7; Palmer ↑; up in senescence | – | 12 |
-| **HSD17B12** | 0.30 | 0.981 | uncertain | GTEx z=+5.6 (5 tissues ↑, 0 ↓) | **Longevity (p=4e-9)**; frailty (p=1e-11) | **1** |
-| **DNAJB4** | 0.29 | 0.984 | uncertain | GTEx z=+4.5 (5 ↑); up in senescence | Telomere length | **0** |
-| **RIMKLB** | 0.25 | 0.978 | anti (0.08) | GTEx z=+5.4 | Frailty (multimorbidity) | **0** |
-| **PLCB2** | 0.24 | 0.981 | uncertain | GTEx z=+7.6 (6 ↑); mortality-clock CpG | – | **2** |
-| IKZF1 | 0.23 | 0.984 | uncertain | GTEx z=+6.2 (5 ↑) | Telomere length | 16 |
-| **KLHL6** | 0.43 | 0.934 | anti (0.03) | Palmer ↑ | Youthful appearance | **0** |
-| **MAPK6** | 0.37 | 0.940 | pro (0.64) | GTEx z=−3.1 (6 ↓); Palmer ↓ | Frailty index | **1** |
-| **OXCT1** | 0.21 | 0.983 | uncertain | GTEx z=−5.6 (7 ↓); Palmer ↓; 3 mortality-clock CpGs | – | **3** |
+| RUNX2 | 0.70 (1.000) | 0.999 | pro (0.86) | GTEx z=+9.2 (6 tissues ↑); 1 mortality-clock CpG | Youthful appearance | 473 |
+| ASPA | 0.40 (0.981) | 0.999 | anti (0.10) | Palmer signature ↑; chrono + mortality clock CpGs | DNAm PhenoAge acceleration | 16 |
+| **BRD1** | 0.38 (0.978) | 0.989 | uncertain | GTEx z=+3.9 (3 ↑); plasma protein z=+2.5 | Youthful appearance (p=4e-13) | **2** |
+| SOCS3 | 0.43 (0.986) | 0.979 | pro (0.70) | Plasma protein z=+10.1 with age; 3 mortality-clock CpGs; Palmer ↑ | – | 83 |
+| SLIT2 | 0.39 (0.980) | 0.982 | pro (0.79) | GTEx z=+3.4 (7 ↑); down in senescence | Frailty (metabolic) | 13 |
+| CCNF | 0.46 (0.989) | 0.968 | uncertain | GTEx z=−4.2 (5 ↓); down in senescence; chrono-clock CpG | – | 8 |
+| CTCF | 0.31 (0.961) | 0.992 | pro (0.71) | Plasma protein z=+2.0; down in senescence | Telomere length (p=5e-14) | 70 |
+| AOX1 | 0.51 (0.994) | 0.958 | anti (0.09) | GTEx z=+4.7; Palmer ↑; up in senescence; mortality-clock CpG | – | 12 |
+| EPHX1 | 0.37 (0.976) | 0.970 | anti (0.15) | GTEx z=+5.9 (4 ↑); Palmer ↑; CausAge + AdaptAge CpGs | – | 6 |
+| **HSD17B12** | 0.34 (0.968) | 0.976 | uncertain | GTEx z=+5.6 (5 tissues ↑, 0 ↓) | **Longevity (p=4e-9)**; frailty (p=1e-11) | **1** |
+| **OXCT1** | 0.33 (0.965) | 0.979 | uncertain | GTEx z=−5.6 (7 ↓); Palmer ↓; 3 mortality-clock CpGs | – | **3** |
+| FKBP5 | 0.33 (0.966) | 0.976 | uncertain | GTEx z=+7.7; Palmer ↑; down in senescence; mortality-clock CpG | – | 49 |
+| ATXN2 | 0.32 (0.961) | 0.976 | pro (0.63) | GTEx z=+5.4 (4 ↑); AdaptAge CpG | **Parental longevity (p=3e-14)**; telomere length (p=7e-18) | 24 |
+| **PLCB2** | 0.30 (0.956) | 0.977 | uncertain | GTEx z=+7.6 (6 ↑); mortality-clock CpG | – | **2** |
+| **RIMKLB** | 0.30 (0.956) | 0.974 | anti (0.08) | GTEx z=+5.4 (4 ↑) | Frailty (multimorbidity) | **0** |
+| **MAPK6** | 0.48 (0.991) | 0.938 | pro (0.73) | GTEx z=−3.1 (6 ↓); Palmer ↓ | Frailty index | **1** |
+| **DNAJB4** | 0.28 (0.948) | 0.979 | anti (0.21) | GTEx z=+4.5 (5 ↑); up in senescence | Telomere length (p=2e-13) | **0** |
+| **KLHL6** | 0.52 (0.995) | 0.932 | anti (0.03) | Palmer ↑ | Youthful appearance | **0** |
 
-Bold genes are the least studied in an ageing context (≤ 3 ageing papers), which makes them the most novel leads. **HSD17B12** is the strongest: it is the only top candidate combining a genome-wide-significant longevity association, frailty genetics, consistent age-related up-regulation across tissues and a conserved-network prior. Other under-studied genes with at least two layers of human evidence include NLGN1, RHOC, MKNK1, CTSZ, DNAJB12, GGT7, AP5Z1, ZMYND8, PCDH1 and RBM5.
+Bold genes are the least studied in an ageing context (≤ 3 ageing papers), which makes them the most novel leads. **HSD17B12** and **BRD1** are particularly compelling: **HSD17B12** combines a genome-wide-significant longevity association, frailty genetics, consistent age-related up-regulation across tissues and a conserved-network prior, while **BRD1** combines chromatin-regulator genetics ($p = 4 \times 10^{-13}$), cross-tissue GTEx up-regulation and age-associated plasma protein elevation. **ATXN2** also surfaces with six independent parental-longevity GWAS associations ($p = 3 \times 10^{-14}$) and multi-tissue age up-regulation.
 
 **Pathways** (Reactome, hypergeometric, BH q < 0.05; [results/reactome_enrichment.csv](results/reactome_enrichment.csv)):
 

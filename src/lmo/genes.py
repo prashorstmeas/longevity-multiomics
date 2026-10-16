@@ -60,10 +60,11 @@ def map_ensembl(ids: pd.Series) -> pd.Series:
 
 def map_uniprot(ids: pd.Series) -> pd.Series:
     h = hgnc().dropna(subset=["uniprot_ids"])
-    m: dict[str, str] = {}
+    hits: dict[str, set[str]] = {}
     for sym, field in zip(h["symbol"], h["uniprot_ids"]):
         for u in field.split("|"):
-            m.setdefault(u, sym)
+            hits.setdefault(u.strip(), set()).add(sym)
+    m = {u: next(iter(v)) for u, v in hits.items() if len(v) == 1}
     return ids.astype(str).str.split("[;,|]").str[0].str.strip().map(m)
 
 

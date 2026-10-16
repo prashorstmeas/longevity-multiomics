@@ -25,10 +25,10 @@ from ..genes import map_symbols, universe
 from ..paths import RAW
 
 LONGEVITY = re.compile(
-    r"longevity|life ?span|age at death|healthspan|parental.*(lifespan|age at death|attained age)|"
-    r"survival to (age|old)|centenarian|attained age", re.I)
+    r"longevity|life ?span|age at death|healthspan|parental.*(?:lifespan|age at death|attained age)|"
+    r"survival to (?:age|old)|centenarian|attained age", re.I)
 AGEING = re.compile(
-    r"epigenetic age|(dna ?m|intrinsic|extrinsic|grimage|phenoage|hannum|horvath).*accelerat|"
+    r"epigenetic age|(?:dna ?m|intrinsic|extrinsic|grimage|phenoage|hannum|horvath).*accelerat|"
     r"age acceleration|frailty|telomere length|biological age|phenotypic age|facial aging|facial ageing|"
     r"perceived age|aging rate|ageing rate|pace of aging", re.I)
 EXCLUDE = re.compile(r"cancer|tumou?r|carcinoma|leukemia|lymphoma|transplant|sepsis|covid|hiv|graft|"
@@ -54,15 +54,22 @@ def _explode_genes(df: pd.DataFrame) -> pd.DataFrame:
     return df.dropna(subset=["gene"])
 
 
-def build() -> tuple[pd.DataFrame, pd.DataFrame]:
-    df = load_catalog()
+def select_associations(df: pd.DataFrame) -> pd.DataFrame:
+    """Filter GWAS Catalog rows to genome-wide significant longevity/ageing traits."""
     trait = df["DISEASE/TRAIT"].fillna("") + " | " + df["MAPPED_TRAIT"].fillna("")
     fam = pd.Series(pd.NA, index=df.index, dtype="object")
     fam[trait.str.contains(AGEING.pattern, flags=re.I, regex=True)] = "ageing"
     fam[trait.str.contains(LONGEVITY.pattern, flags=re.I, regex=True)] = "longevity"
-    fam[trait.str.contains(EXCLUDE.pattern, flags=re.I, regex=True) & ~trait.str.contains(r"^[^|]*(?:longevity|parental lifespan)", case=False)] = pd.NA
+    excl = trait.str.contains(EXCLUDE.pattern, flags=re.I, regex=True) & ~trait.str.contains(
+        r"^[^|]*(?:longevity|parental lifespan)", case=False, regex=True
+    )
+    fam[excl] = pd.NA
     sel = df.assign(family=fam).dropna(subset=["family", "P-VALUE"])
-    sel = sel[sel["P-VALUE"] <= 5e-8]
+    return sel[sel["P-VALUE"] <= 5e-8]
+
+
+def build() -> tuple[pd.DataFrame, pd.DataFrame]:
+    sel = select_associations(load_catalog())
     trait_audit = (sel.groupby(["family", "DISEASE/TRAIT"]).size().rename("n_assoc")
                    .reset_index().sort_values(["family", "n_assoc"], ascending=[True, False]))
     sel = _explode_genes(sel)

@@ -33,7 +33,8 @@ def pubmed_counts(genes: list[str]) -> pd.DataFrame:
     cache_f = PROC / "pubmed_counts.csv"
     cache = pd.read_csv(cache_f, index_col=0) if cache_f.exists() else pd.DataFrame(
         columns=["pubmed_gene", "pubmed_gene_ageing"])
-    todo = [g for g in genes if g not in cache.index]
+    valid = cache[(cache["pubmed_gene"] >= 0) & (cache["pubmed_gene_ageing"] >= 0)].index
+    todo = [g for g in genes if g not in valid]
     rows = {}
     for g in todo:
         total = _count(f'"{g}"[tiab]')
@@ -42,6 +43,7 @@ def pubmed_counts(genes: list[str]) -> pd.DataFrame:
         time.sleep(0.4)
         rows[g] = {"pubmed_gene": total, "pubmed_gene_ageing": ageing}
     if rows:
-        cache = pd.concat([cache, pd.DataFrame.from_dict(rows, orient="index")])
-        cache.to_csv(cache_f)
-    return cache.loc[genes]
+        new_df = pd.DataFrame.from_dict(rows, orient="index")
+        cache = pd.concat([cache.drop(index=new_df.index, errors="ignore"), new_df])
+        cache[(cache["pubmed_gene"] >= 0) & (cache["pubmed_gene_ageing"] >= 0)].to_csv(cache_f)
+    return cache.reindex(genes)

@@ -80,7 +80,8 @@ def gtex_age_tstats() -> pd.DataFrame:
         Rinv = np.linalg.inv(R)  # (X'X)^-1 = Rinv Rinv'
         xtx_inv_age = float((Rinv @ Rinv.T)[age_j, age_j])
         prepared[t] = dict(idx=np.array([col_index[c] for c in keep]) - 2,  # minus Name, Description
-                           Q=Q, Rinv=Rinv, age_j=age_j, xtx=xtx_inv_age, df=Xk.shape[0] - Xk.shape[1])
+                           Q=Q, Rinv=Rinv, age_j=age_j, xtx=xtx_inv_age,
+                           n=Xk.shape[0], df=Xk.shape[0] - Xk.shape[1])
 
     out = []
     reader = pd.read_csv(path, sep="\t", skiprows=2, chunksize=CHUNK, dtype={"Name": str, "Description": str})
@@ -100,7 +101,7 @@ def gtex_age_tstats() -> pd.DataFrame:
             sigma2 = np.maximum(rss, 1e-12) / p["df"]
             tval = beta / np.sqrt(sigma2 * p["xtx"])
             out.append(pd.DataFrame({"gene_id": ids[expressed], "tissue": t, "beta_per_year": beta,
-                                     "t": tval, "df": p["df"], "median_tpm": med[expressed]}))
+                                     "t": tval, "n": p["n"], "df": p["df"], "median_tpm": med[expressed]}))
         print(f"  chunk {k} done ({(k + 1) * CHUNK} genes)", flush=True)
     res = pd.concat(out, ignore_index=True)
     res["p"] = 2 * stats.t.sf(np.abs(res["t"]), res["df"])
@@ -111,7 +112,8 @@ def gtex_age_tstats() -> pd.DataFrame:
 
 def summarise_gtex(res: pd.DataFrame) -> pd.DataFrame:
     res = res.assign(gene=map_ensembl(res["gene_id"])).dropna(subset=["gene"])
-    res = res.assign(n=res["df"] + 1, w=np.sqrt(res["df"] + 1))
+    n = res["n"] if "n" in res.columns else res["df"] + 1
+    res = res.assign(n=n, w=np.sqrt(n))
     g = res.groupby("gene")
     meta = (g.apply(lambda d: (d["w"] * d["z"]).sum() / np.sqrt((d["w"] ** 2).sum()), include_groups=False)
             .rename("gtex_age_meta_z"))

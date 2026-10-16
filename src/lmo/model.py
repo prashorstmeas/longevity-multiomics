@@ -56,23 +56,34 @@ class CVResult:
 
 
 def _propagation(rwr: RWR, genes: pd.Index, seeds: dict[str, set[str]], train: pd.Index,
-                 inner_y: pd.Series, k_inner: int, rng: int) -> pd.DataFrame:
-    """RWR features: training genes via inner folds, everyone else from all training seeds."""
+                 inner_y: pd.Series, k_inner: int, rng: int,
+                 cv_groups: pd.Series | None = None) -> pd.DataFrame:
+    """RWR features: training genes via inner folds, everyone else from all training seeds.
+
+    When cv_groups is given, inner folds hold out whole groups (communities) together
+    so training RWR features match the outer group-held-out test regime.
+    """
     pos = pd.Series(np.arange(len(genes)), index=genes)
     out = pd.DataFrame(index=genes)
     for name, seed_set in seeds.items():
         mask = np.zeros(len(genes), bool)
         mask[pos[list(seed_set)].to_numpy()] = True
         out[name] = rwr(mask)
-    skf = StratifiedKFold(k_inner, shuffle=True, random_state=rng)
     tr = train.to_numpy()
-    for _, held in skf.split(tr, inner_y.loc[train].to_numpy()):
+    y_tr = inner_y.loc[train].to_numpy()
+    if cv_groups is None:
+        inner_splits = StratifiedKFold(k_inner, shuffle=True, random_state=rng).split(tr, y_tr)
+    else:
+        g_tr = cv_groups.loc[train].to_numpy()
+        inner_splits = StratifiedGroupKFold(k_inner, shuffle=True, random_state=rng).split(tr, y_tr, g_tr)
+    for _, held in inner_splits:
         held_genes = tr[held]
         for name, seed_set in seeds.items():
             s = seed_set - set(held_genes)
             mask = np.zeros(len(genes), bool)
             mask[pos[list(s)].to_numpy()] = True
-            out.loc[held_genes, name] = rwr(mask)[pos[held_genes].to_numpy()]
+            scale = (len(s) / len(seed_set)) if len(seed_set) > 0 else 1.0
+            out.loc[held_genes, name] = rwr(mask)[pos[held_genes].to_numpy()] * scale
     return np.log10(out + 1e-3)
 
 
@@ -106,7 +117,7 @@ def run_cv(X: pd.DataFrame, y: pd.Series, rwr: RWR | None, seed_groups: dict[str
         Xf = X
         if rwr is not None and seed_groups:
             seeds = {k: set(train[v.loc[train].to_numpy()]) for k, v in seed_groups.items()}
-            prop = _propagation(rwr, genes, seeds, train, y, 5, SEED + f)
+            prop = _propagation(rwr, genes, seeds, train, y, 5, SEED + f, cv_groups=cv_groups)
             Xf = X.join(prop)
         m = clone(model_fn()).fit(Xf.loc[train], y.loc[train])
         p = m.predict_proba(Xf.loc[test])[:, 1]
