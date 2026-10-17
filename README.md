@@ -10,13 +10,14 @@ experimentally manipulated longevity genes from model organisms.
 
 ## Summary
 
-| Question | Answer (this run, 16/10/2026) |
+| Question | Answer (this run, 17/10/2026) |
 |---|---|
-| Can the integrated model find longevity genes? | AUROC 0.77 ± 0.02 (gene-level CV); **0.71 ± 0.01 when whole network communities are held out** (vs 0.63 ± 0.02 for omics-only). AUPRC 0.23 at 6.6% prevalence. |
-| Which layers carry the signal? | Mostly the interactome (guilt-by-association), then LoF/missense constraint. Human ageing omics layers add little *for predicting model-organism labels* (permutation ΔAUROC ≤ 0.008). |
-| Do human ageing signals align with model-organism longevity genes? | Only weakly, and **in proportion to evolutionary distance**: label-free human evidence AUROC 0.585 (mouse) > 0.554 (fly) > 0.514 (worm) > 0.497 (yeast). |
-| Can pro vs anti direction be predicted? | Within CV 0.75, but 0.59 with communities held out and **0.51 (95% CI 0.41–0.61) when transferring invertebrate labels to mouse**. Direction calls are low-confidence hypotheses. |
-| Do novel candidates validate on held-out evidence? | Yes for "longevity-relevant", not direction. On GenAge-human genes with mammal/human/cell evidence (never used for training), the convergence ranking puts 6 in its top 500 versus 0.66 expected (AUROC 0.80). |
+| Can the integrated model find longevity genes? | AUROC 0.77 ± 0.01 (gene-level CV); **0.71 ± 0.02 when whole network communities are held out** (vs 0.63 ± 0.02 for omics-only). AUPRC 0.23 at 6.6% prevalence. |
+| Which layers carry the signal? | Mostly the interactome (guilt-by-association), then LoF/missense constraint. Human ageing omics layers add little *for predicting model-organism labels* (permutation ΔAUROC ≤ 0.009). |
+| Do human ageing signals align with model-organism longevity genes? | Only weakly, and **in proportion to evolutionary distance**: label-free human evidence AUROC 0.578 (mouse) > 0.566 (fly) > 0.517 (worm) > 0.493 (yeast). |
+| Can pro vs anti direction be predicted? | Within CV 0.75, but 0.60 with communities held out and **0.52 (95% CI 0.41–0.61) when transferring invertebrate labels to mouse**. Direction calls are low-confidence hypotheses. |
+| Do novel candidates validate on held-out evidence? | Yes for "longevity-relevant", not direction. On GenAge-human genes with mammal/human/cell evidence (never used for training), the convergence ranking puts 5 in its top 500 versus 0.66 expected (AUROC 0.81). |
+| Are the leads robust to which evidence layer is included? | 22 of the top 100 stay in the top 100 whichever of the four human evidence layers is dropped; 52 survive at least three of the four drops. |
 
 The main output is a ranked list of **convergent novel candidates**
 ([results/novel_candidates_convergent_top100.csv](results/novel_candidates_convergent_top100.csv)).
@@ -30,12 +31,15 @@ Each candidate scores highly on both a conserved-mechanism prior and independent
                  LABELS (training)                          FEATURES (human, genome-wide)
 GenAge models (yeast/worm/fly/mouse)        Genomics       GWAS Catalog: longevity family (parental lifespan,
   pro / anti-longevity                                     longevity, healthspan) and ageing family (epigenetic
-        │  Alliance orthology                              age acceleration, frailty, telomere length, ...)
-        ▼  (best score, >= 3 algorithms)    Transcriptome  GTEx v8: per-tissue age regression, 46 tissues
-1,172 human genes: 420 pro, 719 anti,                      Palmer 2021 cross-species ageing signature
-  33 conflicting                                           CellAge senescence signature
-Universe: 17,849 conserved genes            Epigenome      Genes carrying CpGs of 11 DNAm clocks
-  (could have been labelled)                               (chronological / mortality / Ying CausAge, DamAge, AdaptAge)
+        │  Alliance orthology                              age acceleration, frailty, telomere length, ...).
+        ▼  (best score, >= 3 algorithms)                   Loci assigned to genes by Open Targets L2G fine-mapping
+1,172 human genes: 420 pro, 719 anti,                      (82 of 107 studies); positional fallback for the rest
+  33 conflicting                            Transcriptome  GTEx v8: per-tissue age regression, 46 tissues
+Universe: 17,849 conserved genes                           Palmer 2021 cross-species ageing signature
+  (could have been labelled)                               CellAge senescence signature
+                                            Epigenome      Genes carrying CpGs of 11 DNAm clocks
+                                                           (chronological / mortality / Ying CausAge, DamAge, AdaptAge);
+                                                           EWAS Catalog adult age EWAS (16 analyses, p < 1e-7)
                                             Proteome       Lehallier 2019 SomaScan age effects (2,752 genes);
                                                            Argentieri 2024 UKB ProtAge proteins
                                             Constraint     gnomAD v4.1 LOEUF, pLI, missense z
@@ -49,7 +53,7 @@ Universe: 17,849 conserved genes            Epigenome      Genes carrying CpGs o
 
 1. **Fold-safe and group-safe network propagation.** Random-walk-with-restart scores are recomputed in every outer fold from training seeds only. Training genes get their own scores from an inner 5-fold split (matching the outer grouping when communities are held out, so training genes see the same seed-free neighbourhood as test genes), so a gene's label or held-out module never seeds its own feature. Unit tests enforce this ([tests/test_core.py](tests/test_core.py)).
 2. **No literature-derived edges.** STRING combined scores are rebuilt from the non-text-mining channels, using STRING's own prior-correction formula. Co-mention in the ageing literature would otherwise leak "already studied" into a novelty search.
-3. **Curated candidate-gene resources are excluded from the primary model.** LongevityMap and CellAge rest on hypothesis-driven studies, and their gene choice was often informed by model-organism results. They appear only in a sensitivity analysis, where they added just +0.004 AUROC.
+3. **Curated candidate-gene resources are excluded from the primary model.** LongevityMap and CellAge rest on hypothesis-driven studies, and their gene choice was often informed by model-organism results. They appear only in a sensitivity analysis, where they added just +0.005 AUROC.
 4. **Training universe restricted to conserved genes.** Without this, the model would learn "has an orthologue" rather than "regulates longevity".
 5. **Community-held-out CV.** Louvain communities on the network are held out whole in both outer and inner RWR folds. This exposes how much performance comes from shared complexes, such as the cytosolic ribosome.
 6. **Cross-species transfer test.** Train on yeast/worm/fly only, test on mouse-supported genes.
@@ -59,71 +63,120 @@ Universe: 17,849 conserved genes            Epigenome      Genes carrying CpGs o
 - `convergence_score` = √(model-score percentile × label-free human-evidence percentile).
 - Candidates must have top-decile human evidence in at least one layer.
 - Proteomic evidence is ranked within the 2,752 SomaScan-measured proteins, and proteins with |z| < 1.96 score 0, so platform coverage alone earns no credit. ProtAge membership is a model feature but is not part of the label-free score.
-- `family_already_labelled` flags genes in an HGNC group where ≥ 2 members and ≥ 20% of members are labelled. These are excluded from the convergent list.
-- In the unfiltered model-only top 100, 48 genes had this flag (mostly ribosomal proteins and Pol II subunits).
+- `family_already_labelled` flags genes in an HGNC group where ≥ 2 members and ≥ 20% of members are labelled. These are excluded from the convergent list. In the unfiltered model-only top 100, 50 genes had this flag (mostly ribosomal proteins and Pol II subunits).
+- `robust_loo_top100` (0–4) counts how many leave-one-evidence-layer-out rankings keep the gene in the top 100. Each variant drops genomics, transcriptomics, epigenomics or proteomics from the label-free score and recomputes the convergence score.
+- `pubmed_gene_context_ageing` counts PubMed records with the symbol, an ageing term **and** a gene-context word (gene, protein, expression, mutation, variant, knockout, knockdown). `pubmed_symbol_ambiguous` flags symbols where fewer than 30% of hits have gene context (ASL, CAD, CS, ACD, AMT, MRAS), whose counts are unreliable.
 
 ## Results
 
 ![Phylogenetic gradient](figures/fig1_species_gradient.png)
 
-**Human ageing omics and model-organism longevity genes are largely different gene sets.** Genes that change with age in human tissues, plasma or methylation clocks are barely enriched for genes whose manipulation changes lifespan. The weak enrichment that does exist decays with evolutionary distance (mouse > fly > worm > yeast), which is consistent with lineage-specific longevity biology. The flip side is a caution: integration mostly helps when labels come from species close to humans, and most GenAge labels come from yeast and worm.
+**Human ageing omics and model-organism longevity genes are largely different gene sets.** Genes that change with age in human tissues, plasma or methylation are barely enriched for genes whose manipulation changes lifespan. The weak enrichment that does exist decays with evolutionary distance (mouse > fly > worm > yeast), which is consistent with lineage-specific longevity biology. The flip side is a caution: integration mostly helps when labels come from species close to humans, and most GenAge labels come from yeast and worm. Adding fine-mapped GWAS and a genome-wide age EWAS (below) did not change this picture.
 
 ![CV performance](figures/fig2_cv_performance.png) ![Layer importance](figures/fig3_layer_importance.png)
 
-The supervised signal is dominated by the interactome. Holding out whole Louvain communities drops the full model from AUROC 0.77 to 0.71, and omics-only models from 0.65 to 0.63. The interactome therefore adds 0.12 AUROC with gene-level CV and 0.08 with communities held out: about a third of its contribution is within-community guilt-by-association (shared complexes such as the ribosome), and the rest is cross-community connectivity. The omics-only signal is most likely carried by constraint and breadth of expression, which mark broadly expressed, essential-like genes. Within labelled genes, pro-longevity genes have lower network degree and are more often **up**-regulated with age in GTEx (Mann-Whitney AUC 0.56, q = 0.009). That pattern fits compensatory up-regulation of protective pathways.
+The supervised signal is dominated by the interactome. Holding out whole Louvain communities drops the full model from AUROC 0.77 to 0.71, and omics-only models from 0.65 to 0.63. The interactome therefore adds 0.13 AUROC with gene-level CV and 0.09 with communities held out. About a third of its contribution is within-community guilt-by-association (shared complexes such as the ribosome); the rest is cross-community connectivity. The omics-only signal is most likely carried by constraint and breadth of expression, which mark broadly expressed, essential-like genes.
+
+Within labelled genes, pro-longevity genes have lower network degree and are more often **up**-regulated with age in GTEx (Mann-Whitney AUC 0.56, q = 0.01). They also carry slightly stronger fine-mapped ageing-GWAS signals (AUC 0.53, q = 0.01). That pattern fits compensatory up-regulation of protective pathways.
 
 ![Direction transfer](figures/fig4_direction_transfer.png)
 
+### Fine-mapping the GWAS layer (Open Targets L2G)
+
+`MAPPED_GENE` in the GWAS Catalog is positional. The genomics layer now uses Open Targets locus-to-gene (L2G) scores for every selected study that has fine-mapped credible sets: 82 of 107 studies and 1,360 genome-wide-significant loci, covering 97% of longevity and 71% of ageing-trait associations. The remaining associations fall back to positional genes, with the weight split across them. L2G changes *which* gene is credited, even though Task A AUROC is unchanged (0.770 vs 0.769 positional), because genomics carries little of the supervised signal:
+
+- **APOE locus:** APOE L2G 0.98, versus TOMM40 0.29 and APOC1 0.36.
+- **6q26:** LPA 0.92, versus PLG 0.41.
+- **9p21:** CDKN2B 0.53, versus CDKN2A 0.22.
+- **12q24:** SH2B3 0.98, versus ATXN2 0.07 for longevity. This resolves the pleiotropic SH2B3/ATXN2 region that the positional mapping left open.
+- **Only 26 of the 87 positional longevity genes** reach L2G ≥ 0.5.
+- **Candidates that lost their genetic support:** MAPK6's frailty-index hit gets no L2G support (it left the top 100). DNAJB4's telomere hit gets L2G 0.12 (it fell from the top 20 to rank 79). KLHL6 keeps L2G 0.78.
+
+### Age EWAS layer
+
+The 11 clocks give only a few hundred genes. The EWAS Catalog's adult chronological-age EWAS (16 analyses: whole blood, monocytes, T cells, colon, breast, liver, lung; childhood and fetal analyses excluded) add 3,601 genes with at least one CpG at p < 1e-7. Sanity check: the canonical age-hypermethylated genes ELOVL2, FHL2, KLF14 and TRIM59 replicate in 10–14 analyses, and EDARADD is hypomethylated.
+
 ### Top convergent novel candidates
 
-`p_long` is the out-of-fold model score (with its genome-wide percentile `pct_long` in brackets; because the positive-unlabelled base rate is 6.6%, `p_long` above 0.23 is already in the top 5%). `human pct` is the percentile of the label-free human evidence. Direction is the Task B lean, with P(pro) in brackets; the prior P(pro) is 0.37. Treat direction as a hypothesis (see transfer test above). `PubMed` counts title/abstract hits for the gene plus ageing terms. The table lists the top 18 by `convergence_score`, skipping symbols too ambiguous for PubMed counts (CS, CAD).
+- **`rank`:** position by `convergence_score`. The table lists the top 20, skipping ambiguous symbols.
+- **`robust`:** leave-one-layer-out survival in the top 100 (k of 4).
+- **`p_long`:** the out-of-fold model score, with its genome-wide percentile in brackets. Because the positive-unlabelled base rate is 6.6%, `p_long` above about 0.23 is already in the top 5%.
+- **`human pct`:** the percentile of the label-free human evidence.
+- **Direction:** the Task B lean, with P(pro) in brackets; the prior P(pro) is 0.37. Treat it as a hypothesis (see the transfer test above).
+- **`PubMed`:** the gene-context ageing count. Bold marks ≤ 3 papers.
 
-| Gene | p_long (pct) | human pct | Direction lean | Human omics evidence | Lead ageing/longevity GWAS trait | PubMed |
-|---|---|---|---|---|---|---|
-| RUNX2 | 0.64 (1.000) | 0.999 | pro (0.89) | GTEx z=+9.2 (6 ↑, 0 ↓); clock CpGs: 1 mortality | Youthful appearance (p=2e-9) | 473 |
-| ASPA | 0.31 (0.976) | 0.999 | anti (0.11) | Palmer ↑; clock CpGs: 1 chrono, 1 mortality | DNAm PhenoAge acceleration (p=3e-15) | 16 |
-| SOCS3 | 0.42 (0.990) | 0.979 | pro (0.70) | plasma protein z=+10.1; Palmer ↑; clock CpGs: 3 mortality | – | 83 |
-| FKBP5 | 0.39 (0.988) | 0.980 | uncertain (0.41) | GTEx z=+7.7 (2 ↑, 0 ↓); Palmer ↑; down in senescence; clock CpGs: 1 mortality | – | 49 |
-| EPHX1 | 0.43 (0.992) | 0.973 | anti (0.12) | GTEx z=+5.9 (4 ↑, 0 ↓); Palmer ↑; clock CpGs: 1 CausAge, 1 AdaptAge | – | 6 |
-| SLIT2 | 0.33 (0.979) | 0.986 | pro (0.76) | GTEx z=+3.4 (7 ↑, 3 ↓); down in senescence | Frailty (metabolic) (p=1e-9) | 13 |
-| **HSD17B12** | 0.32 (0.976) | 0.981 | uncertain (0.31) | GTEx z=+5.6 (5 ↑, 0 ↓) | **Longevity (p=4e-9)**; Frailty (multimorbidity) (p=1e-11) | **1** |
-| AOX1 | 0.49 (0.996) | 0.962 | anti (0.15) | GTEx z=+4.7 (2 ↑, 3 ↓); Palmer ↑; up in senescence; clock CpGs: 1 mortality | – | 12 |
-| CCNF | 0.36 (0.984) | 0.971 | uncertain (0.29) | GTEx z=−4.2 (1 ↑, 5 ↓); down in senescence; clock CpGs: 1 chrono | – | 8 |
-| **DNAJB4** | 0.27 (0.965) | 0.984 | uncertain (0.27) | GTEx z=+4.5 (5 ↑, 0 ↓); up in senescence | Telomere length (p=2e-13) | **0** |
-| **RIMKLB** | 0.28 (0.966) | 0.978 | anti (0.07) | GTEx z=+5.4 (4 ↑, 1 ↓) | Frailty (multimorbidity) (p=1e-10) | **0** |
-| GLDC | 0.36 (0.983) | 0.952 | anti (0.10) | GTEx z=−4.0 (0 ↑, 1 ↓); clock CpGs: 1 mortality | – | 4 |
-| GAD1 | 0.30 (0.972) | 0.963 | uncertain (0.23) | GTEx z=−4.2 (0 ↑, 2 ↓); clock CpGs: 1 mortality, 1 CausAge, 1 DamAge, 3 AdaptAge | – | 28 |
-| **MAPK6** | 0.39 (0.987) | 0.941 | pro (0.62) | GTEx z=−3.1 (0 ↑, 6 ↓); Palmer ↓ | Frailty index (p=3e-8) | **1** |
-| EPHX2 | 0.39 (0.988) | 0.940 | anti (0.20) | GTEx z=−3.1 (1 ↑, 5 ↓); clock CpGs: 1 chrono | – | 10 |
-| **KLHL6** | 0.43 (0.991) | 0.935 | anti (0.03) | Palmer ↑ | Youthful appearance (p=3e-9) | **0** |
-| **PLCB2** | 0.22 (0.943) | 0.982 | uncertain (0.47) | GTEx z=+7.6 (6 ↑, 1 ↓); clock CpGs: 1 mortality | – | **2** |
-| **PTPRF** | 0.51 (0.997) | 0.929 | pro (0.76) | – | Frailty (multimorbidity) (p=8e-14) | **2** |
+| Gene | rank | robust | p_long (pct) | human pct | Direction lean | Human omics evidence | Lead GWAS trait (gene weight) | PubMed |
+|---|---|---|---|---|---|---|---|---|
+| RUNX2 | 1 | 4/4 | 0.63 (0.999) | 1.000 | pro (0.88) | GTEx z=+9.2 (6 ↑, 0 ↓); 4 age-EWAS CpGs; 1 mortality-clock CpG | Youthful appearance (p=2e-9, L2G 0.70) | 431 |
+| FST | 2 | 4/4 | 0.53 (0.997) | 0.980 | pro (0.56) | GTEx z=+9.2 (8 ↑, 0 ↓); 1 age-EWAS CpG; down in senescence | Youthful appearance (p=3e-12, L2G 0.62) | 55 |
+| SLIT2 | 3 | 4/4 | 0.31 (0.974) | 0.996 | pro (0.76) | GTEx z=+3.4 (7 ↑, 3 ↓); 1 age-EWAS CpG; down in senescence | Frailty, metabolic (p=1e-9, L2G 0.64) | 12 |
+| PIK3R2 | 4 | 4/4 | 0.38 (0.986) | 0.984 | pro (0.59) | 3 age-EWAS CpGs (3 analyses); 1 mortality-clock CpG | – | 5 |
+| **PLPP3** | 5 | 3/4 | 0.40 (0.989) | 0.980 | uncertain (0.32) | 2 age-EWAS CpGs; 1 chrono-clock CpG | Frailty, multimorbidity (p=9e-9, L2G 0.72) | **2** |
+| **VPS26B** | 6 | 4/4 | 0.39 (0.987) | 0.981 | anti (0.01) | 1 chrono-clock CpG | Frailty, metabolic (p=4e-10, L2G 0.12) | **0** |
+| PER3 | 8 | 3/4 | 0.33 (0.979) | 0.981 | pro (0.58) | 1 age-EWAS CpG | – | 19 |
+| ASPA | 9 | 4/4 | 0.24 (0.955) | 0.996 | anti (0.17) | 2 age-EWAS CpGs; chrono + mortality clock CpGs; Palmer ↑ | DNAm PhenoAge acceleration (p=3e-15, L2G 0.25) | 12 |
+| THRB | 10 | 4/4 | 0.26 (0.961) | 0.987 | uncertain (0.48) | 4 age-EWAS CpGs | Telomere length (p=6e-14, L2G 0.86) | 14 |
+| **HOXD3** | 11 | 4/4 | 0.23 (0.948) | 0.999 | pro (0.59) | GTEx z=+4.8; 6 age-EWAS CpGs (4 analyses); 1 mortality-clock CpG | Frailty, multimorbidity (p=2e-10, L2G 0.30) | **1** |
+| GPR158 | 12 | 3/4 | 0.34 (0.981) | 0.964 | anti (0.02) | GTEx z=−5.9 (0 ↑, 2 ↓); 6 age-EWAS CpGs (7 analyses) | – | 6 |
+| SOCS3 | 13 | 3/4 | 0.41 (0.990) | 0.954 | pro (0.66) | Plasma protein z=+10.1; 3 mortality-clock CpGs; Palmer ↑ | – | 74 |
+| **NCALD** | 14 | 4/4 | 0.23 (0.949) | 0.993 | pro (0.57) | GTEx z=−4.9 (2 ↑, 5 ↓); Palmer ↓ | Frailty, multimorbidity (p=5e-9, L2G 0.90) | **2** |
+| NLGN1 | 15 | 3/4 | 0.35 (0.981) | 0.958 | anti (0.02) | GTEx z=−5.5 (0 ↑, 4 ↓) | Frailty index (p=2e-9, L2G 0.94) | 4 |
+| PLCB1 | 16 | 4/4 | 0.22 (0.946) | 0.993 | uncertain (0.52) | GTEx z=−4.9 (2 ↑, 5 ↓) | Frailty, multimorbidity (p=4e-26, L2G 0.67) | 5 |
+| **SYNE2** | 17 | 3/4 | 0.28 (0.967) | 0.969 | pro (0.83) | Plasma protein z=+5.6; 1 age-EWAS CpG | Youthful appearance (p=3e-14, L2G 0.56) | **2** |
+| FKBP5 | 18 | 2/4 | 0.32 (0.976) | 0.960 | uncertain (0.47) | GTEx z=+7.7; Palmer ↑; down in senescence; 1 mortality-clock CpG | – | 40 |
+| LPL | 19 | 3/4 | 0.25 (0.957) | 0.976 | uncertain (0.27) | 1 age-EWAS CpG | Parental longevity (p=8e-10, L2G 0.98) | 92 |
+| **FIGN** | 20 | 4/4 | 0.20 (0.933) | 1.000 | pro (0.81) | GTEx z=+8.6 (5 ↑, 0 ↓); 1 age-EWAS CpG; 1 chrono-clock CpG | Biological age, BioAge (p=2e-17, L2G 0.92) | **2** |
+| USP10 | 21 | 3/4 | 0.32 (0.977) | 0.954 | uncertain (0.26) | GTEx z=−5.6 (0 ↑, 7 ↓); chrono + mortality clock CpGs | – | 13 |
 
-Bold genes are the least studied in an ageing context (≤ 3 ageing papers), which makes them the most novel leads. **HSD17B12** remains the strongest: it is the only top candidate combining a genome-wide-significant longevity association, frailty genetics, consistent age-related up-regulation across tissues and a conserved-network prior. PTPRF's human evidence is genetic only. Other under-studied genes with at least two layers of human evidence include OXCT1, RHOC, NLGN1, MKNK1, DNAJB12, GGT7, CTSZ, WDR90, PIPOX and RBM5. ATXN2 (rank 23) carries parental-longevity associations (p=3e-14), but they sit in the pleiotropic SH2B3/ATXN2 region at 12q24, so the causal gene is unresolved.
+**Leads.** The strongest novel leads are robust (4/4), barely studied (≤ 3 papers) and genetically supported at a fine-mapped locus (L2G ≥ 0.5):
+
+- **FIGN:** BioAge GWAS (L2G 0.92); up with age in 5 tissues; three evidence layers.
+- **NCALD:** frailty GWAS (L2G 0.90); down with age.
+- **HIVEP3** (rank 22): frailty GWAS (L2G 0.58); 11 age-EWAS CpGs, the most of any candidate.
+- **ZFPM2** (rank 30): frailty GWAS (L2G 0.87 and 0.68).
+
+**HSD17B12** (rank 31, 3/4) is still the only novel candidate with a fine-mapped **longevity** association (p = 4e-9, L2G 0.45), alongside frailty loci (L2G 0.81 and 0.58) and consistent up-regulation with age (GTEx z = +5.6, 5 ↑ 0 ↓). LPL (parental longevity, L2G 0.98) is a well-studied lipid gene and serves as a positive control rather than a novel lead. Other under-studied genes with at least two layers of human evidence include FANCE, RIPOR2, SAMD4B, OXCT1, TBR1, NDUFS5, ATXN2L, RHOC, NR0B2, DNAJB4, PIPOX and SDCCAG8.
+
+### Literature check of the leads (PubMed, 17/10/2026)
+
+Based on articles retrieved from PubMed (titles and abstracts read; full texts not read):
+
+- **HSD17B12.** No study of HSD17B12 in ageing, longevity or frailty was found. It is the 3-ketoacyl-CoA reductase of long-chain fatty-acid elongation, including ω-3/ω-6 PUFA synthesis ([Tsachaki et al. 2019](https://doi.org/10.1007/s00018-019-03227-w); the mammalian reductase was first characterised by [Moon & Horton 2003](https://doi.org/10.1074/jbc.M211684200), whose abstract does not name the gene). That puts it in the same elongation cycle as **ELOVL2**, whose promoter methylation is among the most robust age markers (replicated in 14 analyses here). ELOVL2 has a functional role in ageing: Elovl2 loss of function accelerates retinal ageing in mice, and restoring its expression rescues age-related visual decline ([Chen et al. 2020](https://doi.org/10.1111/acel.13100); review [Chao & Skowronska-Krawczyk 2020](https://doi.org/10.1016/j.tma.2020.06.004)). Other HSD17B12 reports: a candidate LINE-1 regulator from an eQTL screen ([PLoS Genet 2024](https://doi.org/10.1371/journal.pgen.1011311)), a fatty-acid-metabolism role in an ischaemic-stroke knockout study ([Mol Ther Nucleic Acids 2025](https://doi.org/10.1016/j.omtn.2025.102633)), and a lung-function (FVC) GWAS locus ([Nat Genet 2014](https://doi.org/10.1038/ng.3011)). **Hypothesis:** HSD17B12 links human longevity genetics to the PUFA-elongation axis already implicated in ageing through ELOVL2. Direction is unresolved (P(pro) = 0.30).
+- **HIVEP3.** The top hypertension-associated differentially methylated region in 1,528 Korean adults, discussed as an NF-κB inhibitor linked to the chronic-inflammation hallmark of ageing ([GeroScience 2026](https://doi.org/10.1007/s11357-026-02433-2)). This is consistent with its 11 age-EWAS CpGs here.
+- **NLGN1.** Lifelong calorie restriction up-regulates NLGN1 in an oligodendrocyte subpopulation of the ageing rhesus brain ([Aging Cell 2025](https://doi.org/10.1111/acel.70298)). That points towards *pro*-longevity, against the model's anti lean (P(pro) = 0.02). It is one more reason to treat direction calls as hypotheses.
+- **PLPP3.** Up-regulated in aged pig ovaries, where it promotes granulosa-cell senescence, oxidative stress and ferroptosis ([Cells 2024](https://doi.org/10.3390/cells13171421)). That is anti-longevity-like; the model lean is uncertain (P(pro) = 0.32).
+- **FIGN, ZFPM2, NCALD.** No direct ageing literature found beyond passing mentions in expression screens.
+
+Searches: symbol(s) AND (aging OR ageing OR longevity OR lifespan OR frailty [OR senescence]) in title/abstract, plus targeted searches for HSD17B12 enzymology and ELOVL2–ageing. This is a screen, not a systematic review.
 
 **Pathways** (Reactome, hypergeometric, BH q < 0.05; [results/reactome_enrichment.csv](results/reactome_enrichment.csv)):
 
-- **Anti-leaning convergent candidates:** respiratory electron transport and complex I biogenesis (q = 2e-7). This echoes the extension of worm lifespan by electron-transport-chain knockdown.
-- **Pro-leaning candidates:** RUNX2 regulation, HIF prolyl-hydroxylation, proteasome-dependent antigen processing and NOTCH4 regulation.
-- **Model-only top 200:** dominated by the cytosolic ribosome (q ~ 1e-45). This is the known "reduced translation extends lifespan" axis rehashed through paralogues, which is why the convergence and family filters exist.
+- **Anti-leaning convergent candidates:** respiratory electron transport (q = 1e-6) and complex I biogenesis (q = 8e-4). This echoes the extension of worm lifespan by electron-transport-chain knockdown.
+- **Pro-leaning candidates:** RUNX2 regulation (q = 4e-4), CRY/PER degradation, nuclear-receptor transcription and HIF prolyl-hydroxylation.
+- **All convergent candidates:** circadian CRY:PER complex phosphorylation and degradation (q = 0.01–0.03), driven in part by PER3.
+- **Model-only top 200:** dominated by the cytosolic ribosome (q ~ 1e-44). This is the known "reduced translation extends lifespan" axis rehashed through paralogues, which is why the convergence and family filters exist.
 
 ## Limitations
 
 - **Positive-unlabelled labels.** GenAge covers a small, biased sample of tested genes, so genuine longevity genes sit among the "negatives". Scores rank genes; they are not probabilities.
 - **Orthology loss.** 564 of 1,589 directional model genes have no confident human orthologue (Alliance, best score with ≥ 3 algorithms). *S. pombe* (58 genes) is not in Alliance and was dropped.
-- **GWAS genes are positional.** `MAPPED_GENE` includes nearest and flanking genes, not fine-mapped causal genes. The ageing family is dominated by telomere-length and frailty GWAS.
+- **GWAS gene assignment.** L2G is a prediction, not proof of causality, and 25 of 107 studies (29% of ageing-trait associations) still use positional mapping. L2G results depend on the Open Targets release (26.09 here; responses are cached). The ageing family is dominated by telomere-length and frailty GWAS.
 - **GTEx ages are open-access 10-year brackets** (midpoints used). Post-mortem tissue carries death-circumstance confounding, partly handled with the Hardy-scale covariate. The cross-tissue Stouffer meta-z treats tissues from the same donors as independent, so it is a ranking statistic, not a calibrated test.
-- **Clock CpGs are sparse.** Penalised regression keeps one CpG per correlated block, so absence is weak evidence of absence. CpG-to-gene direction is not inferable from methylation alone.
+- **Methylation.**
+  - **Sparse clocks:** clock CpGs are sparse (one CpG per correlated block).
+  - **Blood-dominated EWAS:** most age-EWAS analyses are whole blood, so cell-composition shifts with age can masquerade as gene-level change.
+  - **No direction:** CpG-to-gene direction is not inferable from methylation alone.
 - **Plasma proteome coverage** is limited to the ~2,750 genes on SomaScan.
-- **Direction is the weakest output.** Treat pro/anti leans as hypotheses for experiments, not findings.
-- **PubMed counts are a crude novelty proxy.** I did not read the literature for each candidate.
+- **Direction is the weakest output.** Treat pro/anti leans as hypotheses for experiments, not findings. The NLGN1 literature already contradicts one lean.
+- **Ranking volatility.** Adding a layer reshuffles the list. Prefer candidates with `robust_loo_top100` = 4.
+- **Literature check is a screen.** Abstracts of the leads were read; the remaining 90+ candidates have PubMed counts only.
 
 ## Reproduce
 
 ```bash
 uv sync
-bash scripts/download_data.sh          # ~3.5 GB, public summary data only
-uv run python scripts/run_pipeline.py  # ~10 min on 32 cores incl. ~5 min GTEx regressions on first run
+bash scripts/download_data.sh          # ~3.7 GB, public summary data only
+uv run python scripts/run_pipeline.py  # ~10 min on 32 cores (+5 min GTEx regressions and ~2 min Open Targets fetch on first run)
 uv run python scripts/annotate_candidates.py
 uv run python -m lmo.figures
 uv run pytest
@@ -132,28 +185,29 @@ uv run pytest
 | Path | Contents |
 |---|---|
 | `src/lmo/labels.py` | GenAge → human orthologue labels; held-out validation sets |
-| `src/lmo/layers/` | One module per omics layer |
+| `src/lmo/layers/` | One module per omics layer; `opentargets.py` fetches and caches L2G credible sets |
 | `src/lmo/integrate.py` | Feature matrix, label-free evidence score |
 | `src/lmo/model.py` | Fold-safe CV, propagation, transfer tests |
-| `src/lmo/evaluate.py` | Univariate tests, external validation, enrichment, bootstrap |
+| `src/lmo/evaluate.py` | Univariate tests, external validation, enrichment, bootstrap, leave-one-layer-out robustness |
 | `results/metrics.json` | All headline metrics |
 | `results/gene_scores.parquet` | Every protein-coding gene: model scores, evidence, labels, family flags |
 | `results/all_unlabelled_scored.csv.gz` | All 17,096 unlabelled genes with full evidence |
+| `results/opentargets_coverage.csv` | Credible-set coverage of each selected GWAS study |
 
 ## Methods and the Monash Master of Health Data Analytics
 
 | Method in this project | Unit |
 |---|---|
-| Orthology mapping, GWAS gene mapping, CpG annotation, interactome analysis, Reactome enrichment | BMS5021 Bioinformatics |
+| Orthology mapping, GWAS locus-to-gene fine-mapping (L2G), CpG annotation, EWAS integration, interactome analysis, Reactome enrichment | BMS5021 Bioinformatics |
 | Covariate-adjusted OLS per gene and tissue (age + sex + Hardy scale + RIN + ischaemic time) | EPM5027 Regression Modelling I |
 | Closed-form QR solution for 56k genes × 46 tissues; random walk with restart as a Markov chain fixed point | EPM5026 Mathematical Foundations |
 | Mann-Whitney tests, Benjamini-Hochberg FDR, Stouffer combination, hypergeometric tests, bootstrap CIs | EPM5003 Statistical Inference |
-| Gradient boosting vs penalised logistic regression, positive-unlabelled learning, nested and grouped CV, permutation importance, ablation | ETC5250 Machine Learning |
-| Separating correlational ageing markers from causal evidence (GWAS, MR-derived CausAge/DamAge/AdaptAge clocks); leakage and ascertainment reasoning | EPM5018 Causal Inference |
-| Confounding by death circumstance in post-mortem tissue; selection bias in candidate-gene studies; external validity across species | MPH5040 Introductory Epidemiology |
-| Interpreting senescence, frailty, telomere and mitochondrial findings | EPM5030 Human Health and Disease Processes |
-| Harmonising 15 sources to HGNC symbols with unambiguous previous-symbol/alias rescue | FIT5196 Data Wrangling |
-| Python package design, streaming a 1.6 GB matrix in chunks | FIT9136 Python |
+| Gradient boosting vs penalised logistic regression, positive-unlabelled learning, nested and grouped CV, permutation importance, ablation, leave-one-layer-out robustness | ETC5250 Machine Learning |
+| Separating correlational ageing markers from causal evidence (fine-mapped GWAS, MR-derived CausAge/DamAge/AdaptAge clocks); leakage and ascertainment reasoning | EPM5018 Causal Inference |
+| Confounding by death circumstance in post-mortem tissue and by cell composition in blood EWAS; selection bias in candidate-gene studies; external validity across species | MPH5040 Introductory Epidemiology |
+| Interpreting senescence, frailty, telomere, lipid-elongation and mitochondrial findings | EPM5030 Human Health and Disease Processes |
+| Harmonising 17 sources to HGNC symbols with unambiguous previous-symbol/alias rescue | FIT5196 Data Wrangling |
+| Python package design, streaming a 1.6 GB matrix and an 8M-row EWAS file in chunks, cached GraphQL client | FIT9136 Python |
 | End-to-end analysis pipeline and figures | ETC5510 Data Analysis, EPM5029 Health Data Analytics |
 | Locked environment (uv), scripted downloads, unit tests, version control | ETC5513 Collaborative and Reproducible Practices |
 
@@ -163,6 +217,8 @@ All inputs are public, summary-level resources; no individual-level data are use
 
 - HAGR: GenAge, GenDR, LongevityMap, CellAge and the ageing signatures (de Magalhães lab)
 - NHGRI-EBI GWAS Catalog
+- Open Targets Platform 26.09 (credible sets and locus-to-gene predictions)
+- EWAS Catalog
 - GTEx v8
 - STRING v12
 - Alliance of Genome Resources orthology
@@ -173,3 +229,4 @@ All inputs are public, summary-level resources; no individual-level data are use
 - Argentieri et al. 2024, *Nat Med*
 - biolearn clock coefficients (Horvath, Hannum, Lin, Zhang, PhenoAge, DunedinPACE, GrimAge v2, Ying et al. 2024)
 - Zhou-lab InfiniumAnnotation
+- PubMed via NCBI E-utilities (novelty counts and literature check)

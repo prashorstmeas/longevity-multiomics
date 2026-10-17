@@ -34,10 +34,10 @@
 - [x] Tests, git init + commit
 
 ## Open / next
-- [ ] Fine-map GWAS loci (e.g. Open Targets L2G or MAGMA on Timmers 2019 parental-lifespan sumstats) instead of positional MAPPED_GENE
-- [ ] Add a larger age-EWAS (EWAS Catalog was returning 503 on 10/10/2026)
+- [x] Fine-map GWAS loci: Open Targets L2G for 82/107 studies, positional fallback for the rest; positional kept as sensitivity (17/10/2026)
+- [x] Add a larger age-EWAS: EWAS Catalog adult age EWAS, 16 analyses, 3,601 genes (17/10/2026)
 - [ ] Direction: try mammal-only training (mouse + GenAge-human mammal evidence) once more labels exist
-- [ ] Manual literature review of the bold low-literature candidates (HSD17B12, DNAJB4, RIMKLB, PLCB2, KLHL6, MAPK6, OXCT1)
+- [x] Literature screen of leads via PubMed (HSD17B12, HIVEP3, NLGN1, PLPP3, FIGN, ZFPM2, NCALD); abstracts read, DOIs in README (17/10/2026)
 - [x] Push to GitHub (private repo, 10/10/2026)
 
 ## Review of 59ff54c (Gemini-assisted edit, 16/10/2026)
@@ -48,3 +48,14 @@
 - [x] Rerun pipeline, annotation and figures
 - [x] Correct README claims (within-community share, BRD1 trait, ATXN2 associations, p_long cut-off) against new results
 - [x] Commit lockfile + fixes, push
+
+## Continuation (17/10/2026)
+- [x] Open Targets L2G client with JSON cache (`layers/opentargets.py`), coverage report
+- [x] Hybrid GWAS gene weighting + test (mocked Open Targets); empty-family edge case fixed
+- [x] EWAS Catalog age layer in epigenomics; wired into model and label-free score
+- [x] PubMed gene-context counts and ratio-based ambiguity flag (fixes ASL/CAD/CS inflation)
+- [x] Leave-one-evidence-layer-out robustness (`robust_loo_top100`) + test
+- [x] Rerun pipeline, annotation, figures; README rewritten against new results and verified
+- [ ] Full-text read of the HSD17B12 / ELOVL2 papers and a check of the worm orthologue (let-767) lifespan data
+- [ ] Systematic literature screen of the remaining robust candidates (could be one subagent per gene)
+- [ ] Direction: mammal-only training still pending more labels

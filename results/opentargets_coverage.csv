@@ -1,0 +1,108 @@
+study,trait,in_open_targets,n_credible_sets,n_gw_sig_credible_sets
+GCST000586,Telomere length,True,1,1
+GCST000669,Telomere length,True,1,1
+GCST001013,Longevity,True,1,1
+GCST001068,Telomere length,True,1,1
+GCST001131,Longevity,True,1,1
+GCST001697,Telomere length,True,3,3
+GCST001936,Telomere length,True,3,3
+GCST002103,Telomere length,True,1,1
+GCST002336,Telomere length,True,0,0
+GCST002403,Longevity (85 years and older),True,1,1
+GCST002404,Longevity (90 years and older),True,1,1
+GCST002437,Telomere length,True,0,0
+GCST002599,Longevity (90 years and older),True,0,0
+GCST002846,Lifespan,True,5,5
+GCST003393,Parental longevity (mother's age at death),True,0,0
+GCST003395,Parental extreme longevity (95 years and older),True,0,0
+GCST003425,Longevity,True,1,1
+GCST004574,Skin aging (microtopography measurement),True,3,3
+GCST004983,Parental lifespan,True,3,3
+GCST005143,Telomere length,True,0,0
+GCST005287,Intrinsic epigenetic age acceleration,True,5,5
+GCST005288,Extrinsic epigenetic age acceleration,True,2,2
+GCST006696,Parental longevity (mother's attained age),True,6,3
+GCST006697,"Parental longevity (combined parental attained age, Martingale residuals)",True,12,11
+GCST006698,Parental longevity (both parents in top 10%),True,2,2
+GCST006699,Parental longevity (mother's age at death),True,1,1
+GCST006700,Parental longevity (father's age at death),True,6,5
+GCST006701,Parental longevity (father's attained age),True,14,13
+GCST006702,Parental longevity (combined parental age at death),True,6,6
+GCST007406,Healthspan,True,10,10
+GCST008366,Leukocyte telomere length,True,16,16
+GCST008598,Longevity (age >90th survival percentile),True,1,1
+GCST008599,Longevity (age >99th survival percentile),True,1,1
+GCST008600,Longevity (age >90th survival percentile),True,1,1
+GCST008601,Longevity (age >99th survival percentile),True,2,2
+GCST008748,Epigenetic age acceleration in alcohol use disorder,True,0,0
+GCST009251,Skin aging measurement,True,3,3
+GCST009252,Skin aging measurement,True,1,1
+GCST009447,Parental longevity (father's age at death),True,3,3
+GCST009448,Longevity,True,3,3
+GCST009449,Parental longevity (mother's age at death or mother's attained age),True,4,4
+GCST009450,Parental longevity (father's age at death or father's attained age),True,7,7
+GCST009604,Intrinsic epigenetic age acceleration,True,9,9
+GCST009605,Extrinsic epigenetic age acceleration,True,1,1
+GCST009856,Leukocyte telomere length,True,12,12
+GCST009890,Parental lifespan,True,11,11
+GCST011011,Youthful appearance (self-reported),True,60,60
+GCST011100,"Aging traits (healthspan, parental lifespan or longevity) (multivariate analysis)",True,16,16
+GCST011828,Telomere length,True,3,3
+GCST012210,Longevity,True,2,2
+GCST012419,Longevity (100 years and older),True,5,5
+GCST90013430,Telomere length x n-3 polyunsaturated fatty acid level interaction,True,0,0
+GCST90014288,DNA methylation GrimAge acceleration,True,2,2
+GCST90014289,DNA methylation Hannum age acceleration,True,9,8
+GCST90014290,Intrinsic epigenetic age acceleration,True,29,28
+GCST90014292,DNA methylation PhenoAge acceleration,True,11,10
+GCST90014294,DNA methylation GrimAge acceleration,True,10,8
+GCST90014295,DNA methylation Hannum age acceleration,True,3,3
+GCST90014296,Intrinsic epigenetic age acceleration,True,8,7
+GCST90014298,DNA methylation PhenoAge acceleration,True,9,9
+GCST90014300,,False,0,0
+GCST90014301,,False,0,0
+GCST90014302,,False,0,0
+GCST90014304,,False,0,0
+GCST90020053,Frailty index,True,6,6
+GCST90094903,Facial wrinkles (under eye),True,12,6
+GCST90094904,Facial wrinkles (crow's feet),True,7,6
+GCST90094987,Physiological aging rate,True,0,0
+GCST90101889,Naive T-cell telomere length,True,1,1
+GCST90103979,Telomere length,True,35,35
+GCST90104395,Biological age (PhenoAge),True,4,4
+GCST90104396,Biological age (BioAge),True,4,4
+GCST90104403,DNA methylation GrimAge acceleration,True,1,1
+GCST90104404,Intrinsic epigenetic age acceleration,True,1,1
+GCST90104405,DNA methylation Hannum age acceleration,True,1,1
+GCST90131463,Wrinkles in outer corners of eyes (under 59 years),True,0,0
+GCST90165257,,False,0,0
+GCST90270909,Lifespan,True,1,1
+GCST90278198,Leukocyte telomere length,True,9,9
+GCST90428464,Biological age gap,True,1,1
+GCST90428465,Biological age gap,True,0,0
+GCST90435144,Telomere length (principal component 1),True,393,359
+GCST90435145,Telomere length (principal component 2),True,39,35
+GCST90448534,Telomere length (principal component 1) (genotypic model),True,0,0
+GCST90448535,Telomere length (principal component 1) (dominant genetic model),True,0,0
+GCST90448536,Telomere length (principal component 1),True,1,1
+GCST90448537,Telomere length (principal component 1),True,1,1
+GCST90551884,Lifespan,True,4,3
+GCST90551885,Lifespan,True,1,1
+GCST90551886,Lifespan,True,17,17
+GCST90558264,,False,0,0
+GCST90565847,Physical decline (log-difference score),True,0,0
+GCST90565853,Height decline (log-difference score),True,0,0
+GCST90565854,Forced expiratory volume decline (log-difference score),True,1,1
+GCST90565863,Height decline (difference score),True,0,0
+GCST90624046,Frailty (General Factor),True,53,53
+GCST90624047,Frailty (Factor 1 - Limited Social Support),True,5,5
+GCST90624048,Frailty (Factor 2 - Unhealthy Lifestyle),True,4,4
+GCST90624049,Frailty (Factor 3 - Multimorbidity),True,194,194
+GCST90624050,Frailty (Factor 4 - Metabolic Problems),True,99,99
+GCST90624051,Frailty (Factor 5 - Poorer Cognition),True,61,61
+GCST90624052,Frailty (Factor 6 - Disability),True,10,10
+GCST90652257,Height decline (residual change score),True,0,0
+GCST90652258,Forced expiratory volume decline (residual change score),True,0,0
+GCST90707291,Hospital frailty risk score,True,35,31
+GCST90709782,Leukocyte telomere length,True,89,89
+GCST90726611,Longevity,True,0,0

@@ -11,10 +11,16 @@
     "protein_coding_universe": 19298
   },
   "feature_coverage": {
-    "gwas_longevity_max_mlogp": 1.0,
+    "gwas_longevity_weighted_mlogp": 1.0,
+    "gwas_longevity_l2g_max": 1.0,
     "gwas_longevity_n_studies": 1.0,
-    "gwas_ageing_max_mlogp": 1.0,
+    "gwas_ageing_weighted_mlogp": 1.0,
+    "gwas_ageing_l2g_max": 1.0,
     "gwas_ageing_n_studies": 1.0,
+    "gwaspos_longevity_max_mlogp": 1.0,
+    "gwaspos_longevity_n_studies": 1.0,
+    "gwaspos_ageing_max_mlogp": 1.0,
+    "gwaspos_ageing_n_studies": 1.0,
     "gtex_age_meta_z": 0.925,
     "gtex_n_tissues_up": 0.925,
     "gtex_n_tissues_down": 0.925,
@@ -29,6 +35,9 @@
     "epi_adapt_n_cpgs": 1.0,
     "epi_damage_minus_adapt": 1.0,
     "epi_n_probes_on_gene": 1.0,
+    "epi_ewas_age_n_cpgs": 1.0,
+    "epi_ewas_age_n_studies": 1.0,
+    "epi_ewas_age_frac_hyper": 0.187,
     "prot_age_z": 0.143,
     "prot_measured": 1.0,
     "prot_protage_member": 1.0,
@@ -40,25 +49,25 @@
     "cur_longevitymap_sig": 1.0
   },
   "label_free_score": {
-    "auroc_task_a": 0.5228281076653977,
-    "auprc_task_a": 0.07125396538212118,
-    "auroc_ev_genomics": 0.5056189053571769,
+    "auroc_task_a": 0.5263079979150128,
+    "auprc_task_a": 0.07133532626650806,
+    "auroc_ev_genomics": 0.5112149409345729,
     "auroc_ev_transcriptomics": 0.5115424085531135,
-    "auroc_ev_epigenomics": 0.5045627001361545,
+    "auroc_ev_epigenomics": 0.5073911853831512,
     "auroc_ev_proteomics": 0.5073336272125617
   },
   "task_a_hgb": {
-    "auroc_mean": 0.7695220685532264,
-    "auroc_sd": 0.014596157212894527,
-    "auprc_mean": 0.23371112751524237,
-    "auprc_sd": 0.017842155570252958,
+    "auroc_mean": 0.7702947448067067,
+    "auroc_sd": 0.013408881412863723,
+    "auprc_mean": 0.23425485863334122,
+    "auprc_sd": 0.017599344492618116,
     "prevalence": 0.06566193639125585
   },
   "task_a_logreg": {
-    "auroc_mean": 0.7656789968950671,
-    "auroc_sd": 0.015265614992506171,
-    "auprc_mean": 0.21267069930171398,
-    "auprc_sd": 0.01862056244909584,
+    "auroc_mean": 0.7635746902752757,
+    "auroc_sd": 0.014133213277368929,
+    "auprc_mean": 0.2089404405601057,
+    "auprc_sd": 0.01763021930492687,
     "prevalence": 0.06566193639125585
   },
   "task_a_network_only": {
@@ -69,24 +78,31 @@
     "prevalence": 0.06566193639125585
   },
   "task_a_with_curated": {
-    "auroc_mean": 0.7744742254331224,
-    "auroc_sd": 0.012274957934568039,
-    "auprc_mean": 0.23862784080106528,
-    "auprc_sd": 0.017471803213189058,
+    "auroc_mean": 0.7748420773057157,
+    "auroc_sd": 0.01170238777774854,
+    "auprc_mean": 0.2382854482522618,
+    "auprc_sd": 0.01768080702476415,
+    "prevalence": 0.06566193639125585
+  },
+  "task_a_positional_gwas": {
+    "auroc_mean": 0.7690340834303894,
+    "auroc_sd": 0.013873868212009652,
+    "auprc_mean": 0.2344446476679772,
+    "auprc_sd": 0.01868854397454316,
     "prevalence": 0.06566193639125585
   },
   "task_b_hgb": {
-    "auroc_mean": 0.7479346849138516,
-    "auroc_sd": 0.0378308228764963,
-    "auprc_mean": 0.6169456376942819,
-    "auprc_sd": 0.0638403199267342,
+    "auroc_mean": 0.7528040439498772,
+    "auroc_sd": 0.0339056771099154,
+    "auprc_mean": 0.6225009138205829,
+    "auprc_sd": 0.05020882709593555,
     "prevalence": 0.36874565267795034
   },
   "task_b_logreg": {
-    "auroc_mean": 0.7646319344236012,
-    "auroc_sd": 0.025563567210971774,
-    "auprc_mean": 0.6421755505191798,
-    "auprc_sd": 0.05016841879798245,
+    "auroc_mean": 0.7624919447836115,
+    "auroc_sd": 0.02553619773387119,
+    "auprc_mean": 0.6371567011804335,
+    "auprc_sd": 0.04980916102132128,
     "prevalence": 0.36874565267795034
   },
   "communities": {
@@ -94,53 +110,55 @@
     "largest": 1678
   },
   "task_a_hgb_community_cv": {
-    "auroc_mean": 0.7082121606918881,
-    "auroc_sd": 0.014475215919340695,
-    "auprc_mean": 0.15385142385747225,
-    "auprc_sd": 0.007329462138325145,
+    "auroc_mean": 0.7112732614244933,
+    "auroc_sd": 0.01528674531594934,
+    "auprc_mean": 0.15650859345002008,
+    "auprc_sd": 0.007727097248625105,
     "prevalence": 0.06566193639125585
   },
   "task_a_omics_only_community_cv": {
-    "auroc_mean": 0.6277325956510006,
-    "auroc_sd": 0.02259158161268547,
-    "auprc_mean": 0.10845062765652588,
-    "auprc_sd": 0.0108479341236905,
+    "auroc_mean": 0.625311023792015,
+    "auroc_sd": 0.020242754696553927,
+    "auprc_mean": 0.10532110049538976,
+    "auprc_sd": 0.008843152142014105,
     "prevalence": 0.06566193639125585
   },
   "task_b_hgb_community_cv": {
-    "auroc_mean": 0.5937721031673961,
-    "auroc_sd": 0.04090154284546537,
-    "auprc_mean": 0.4489057644134864,
-    "auprc_sd": 0.03265069170503416,
+    "auroc_mean": 0.6017528926789666,
+    "auroc_sd": 0.03556796482678934,
+    "auprc_mean": 0.4496071224862434,
+    "auprc_sd": 0.018774331347440016,
     "prevalence": 0.364852108002079
   },
   "transfer_invertebrate_to_mouse": {
-    "task_a_auroc": 0.6543431409295353,
+    "task_a_auroc": 0.6531039167916042,
     "task_a_n_mouse_pos": 128,
     "task_a_auroc_ci95": [
-      0.6057880239567717,
-      0.7043972169670698
+      0.6028201720542908,
+      0.7029450823378615
     ],
-    "task_b_auroc": 0.5054814814814815,
+    "task_b_auroc": 0.5152592592592593,
     "task_b_n": 120,
     "task_b_auroc_ci95": [
-      0.4053045982632546,
-      0.6053557145483274
+      0.41340000000000005,
+      0.6108490317849592
     ]
   },
   "candidates": {
     "n_unlabelled_scored": 17096,
     "direction_prior_pro": 0.3687445127304653,
-    "model_only_top100_family_already_labelled": 48,
+    "model_only_top100_family_already_labelled": 50,
     "model_only_top100_direction": {
-      "anti-longevity": 67,
-      "uncertain": 18,
-      "pro-longevity": 15
+      "anti-longevity": 72,
+      "uncertain": 15,
+      "pro-longevity": 13
     },
     "convergent_top100_direction": {
-      "uncertain": 37,
-      "anti-longevity": 35,
-      "pro-longevity": 28
-    }
+      "pro-longevity": 42,
+      "uncertain": 36,
+      "anti-longevity": 22
+    },
+    "convergent_top100_robust_all4": 22,
+    "convergent_top100_robust_ge3": 52
   }
 }
