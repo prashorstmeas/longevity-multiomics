@@ -56,6 +56,8 @@
 - [x] PubMed gene-context counts and ratio-based ambiguity flag (fixes ASL/CAD/CS inflation)
 - [x] Leave-one-evidence-layer-out robustness (`robust_loo_top100`) + test
 - [x] Rerun pipeline, annotation, figures; README rewritten against new results and verified
-- [ ] Full-text read of the HSD17B12 / ELOVL2 papers and a check of the worm orthologue (let-767) lifespan data
+- [x] Orthologue lifespan check for HSD17B12: fly spidey adult knockdown shortens lifespan (Chiang 2016); worm let-767 no baseline lifespan data (Garcia 2023 full text read: ER-stress survival only); yeast IFA38 none; mouse KO embryonic lethal (17/10/2026)
+- [ ] WormBase phenotype curation + RNAi lifespan screen supplements for let-767/stdh-* (WormBase API blocked by Cloudflare)
+- [ ] Full-text read of the ELOVL2 retina paper (Chen 2020)
 - [ ] Systematic literature screen of the remaining robust candidates (could be one subagent per gene)
 - [ ] Direction: mammal-only training still pending more labels
