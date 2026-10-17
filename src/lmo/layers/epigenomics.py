@@ -11,6 +11,12 @@ hg38) for HM450 and EPIC. Clock groups:
 
 Clock membership is sparse by design (penalised regression picks one CpG from a
 correlated block), so absence is weak evidence of absence.
+
+Age EWAS (EWAS Catalog): marginal CpG-age associations from the adult
+chronological-age EWAS in the Catalog (childhood and fetal analyses excluded),
+p < EWAS_P. Unlike the clocks this is not sparse, so it captures whole
+age-differentially-methylated regions. Gene features: number of significant CpGs,
+number of studies, and the fraction hypermethylated with age.
 """
 
 import pandas as pd
@@ -44,6 +50,36 @@ def clock_cpgs(name: str) -> set[str]:
     return {c for c in d[col].astype(str) if c.startswith(("cg", "ch"))}
 
 
+EWAS_P = 1e-7
+EWAS_EXCLUDE = r"Mulder|age_4_vs_age_0|fetal"
+
+
+def ewas_age_studies() -> pd.DataFrame:
+    s = pd.read_csv(RAW / "ewas" / "ewascatalog-studies.txt.gz", sep="\t", dtype=str)
+    is_age = s["trait"].str.fullmatch(r"(?i)(chronological )?age") | s["efo"].fillna("").str.fullmatch("EFO_0000246")
+    return s[is_age & ~s["study_id"].str.contains(EWAS_EXCLUDE, case=False)]
+
+
+def ewas_age(a: pd.DataFrame) -> pd.DataFrame:
+    ids = set(ewas_age_studies()["study_id"])
+    parts = []
+    for chunk in pd.read_csv(RAW / "ewas" / "ewascatalog-results.txt.gz", sep="\t", chunksize=1_000_000,
+                             usecols=[0, 1, 3, 5], names=["cpg", "beta", "p", "study_id"], header=0):
+        chunk = chunk[chunk["study_id"].isin(ids)]
+        chunk = chunk[pd.to_numeric(chunk["p"], errors="coerce") < EWAS_P]
+        parts.append(chunk)
+    r = pd.concat(parts)
+    r = r.merge(a, left_on="cpg", right_on="probeID")
+    r["hyper"] = pd.to_numeric(r["beta"], errors="coerce") > 0
+    g = r.groupby("gene")
+    per_cpg = r.drop_duplicates(["gene", "cpg"])
+    return pd.DataFrame({
+        "epi_ewas_age_n_cpgs": per_cpg.groupby("gene")["cpg"].nunique(),
+        "epi_ewas_age_n_studies": g["study_id"].nunique(),
+        "epi_ewas_age_frac_hyper": g["hyper"].mean(),
+    })
+
+
 def build() -> pd.DataFrame:
     a = cpg_to_gene()
     out = pd.DataFrame(index=universe())
@@ -55,4 +91,8 @@ def build() -> pd.DataFrame:
     # Number of 450K/EPIC probes on the gene: an exposure term, since longer genes
     # with more probes are more likely to contain any clock CpG.
     out["epi_n_probes_on_gene"] = a.groupby("gene")["probeID"].nunique().reindex(out.index).fillna(0)
+    ew = ewas_age(a)
+    out = out.join(ew)
+    out[["epi_ewas_age_n_cpgs", "epi_ewas_age_n_studies"]] = out[["epi_ewas_age_n_cpgs",
+                                                                  "epi_ewas_age_n_studies"]].fillna(0)
     return out

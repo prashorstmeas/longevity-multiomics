@@ -16,6 +16,11 @@ from .paths import PROC
 
 URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi"
 TERMS = "(aging[tiab] OR ageing[tiab] OR longevity[tiab] OR lifespan[tiab] OR life-span[tiab] OR senescence[tiab])"
+# Requiring gene-context words separates gene symbols from look-alike abbreviations
+# (e.g. ASL = arterial spin labelling, CAD = coronary artery disease).
+GENE_CONTEXT = ("(gene[tiab] OR genes[tiab] OR protein[tiab] OR expression[tiab] OR mutation[tiab] "
+                "OR variant[tiab] OR knockout[tiab] OR knockdown[tiab])")
+COLS = ["pubmed_gene", "pubmed_gene_ageing", "pubmed_gene_context", "pubmed_gene_context_ageing"]
 
 
 def _count(query: str) -> int:
@@ -31,9 +36,9 @@ def _count(query: str) -> int:
 
 def pubmed_counts(genes: list[str]) -> pd.DataFrame:
     cache_f = PROC / "pubmed_counts.csv"
-    cache = pd.read_csv(cache_f, index_col=0) if cache_f.exists() else pd.DataFrame(
-        columns=["pubmed_gene", "pubmed_gene_ageing"])
-    valid = cache[(cache["pubmed_gene"] >= 0) & (cache["pubmed_gene_ageing"] >= 0)].index
+    cache = pd.read_csv(cache_f, index_col=0) if cache_f.exists() else pd.DataFrame(columns=COLS)
+    cache = cache.reindex(columns=COLS)
+    valid = cache[(cache[COLS] >= 0).all(axis=1)].index
     todo = [g for g in genes if g not in valid]
     rows = {}
     for g in todo:
@@ -41,9 +46,13 @@ def pubmed_counts(genes: list[str]) -> pd.DataFrame:
         time.sleep(0.4)
         ageing = _count(f'"{g}"[tiab] AND {TERMS}')
         time.sleep(0.4)
-        rows[g] = {"pubmed_gene": total, "pubmed_gene_ageing": ageing}
+        ctx = _count(f'"{g}"[tiab] AND {GENE_CONTEXT}')
+        time.sleep(0.4)
+        ctx_ageing = _count(f'"{g}"[tiab] AND {GENE_CONTEXT} AND {TERMS}')
+        time.sleep(0.4)
+        rows[g] = dict(zip(COLS, (total, ageing, ctx, ctx_ageing)))
     if rows:
         new_df = pd.DataFrame.from_dict(rows, orient="index")
         cache = pd.concat([cache.drop(index=new_df.index, errors="ignore"), new_df])
-        cache[(cache["pubmed_gene"] >= 0) & (cache["pubmed_gene_ageing"] >= 0)].to_csv(cache_f)
+        cache[(cache[COLS] >= 0).all(axis=1)].to_csv(cache_f)
     return cache.reindex(genes)

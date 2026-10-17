@@ -80,6 +80,10 @@ def main(skip_pubmed: bool) -> None:
     metrics["task_a_network_only"] = model.summarise_folds(resA_net.folds)
     resA_cur = model.run_cv(X[PRIMARY + integrate.CURATED], yA, rwr, seedA)
     metrics["task_a_with_curated"] = model.summarise_folds(resA_cur.folds)
+    # Sensitivity: original positional GWAS gene mapping instead of L2G fine-mapping.
+    pos_feats = [c for c in PRIMARY if c not in integrate.LAYERS["genomics"]] + integrate.GENOMICS_POSITIONAL
+    resA_pos = model.run_cv(X[pos_feats], yA, rwr, seedA)
+    metrics["task_a_positional_gwas"] = model.summarise_folds(resA_pos.folds)
 
     ablation = []
     for layer, cols in integrate.LAYERS.items():
@@ -199,6 +203,8 @@ def main(skip_pubmed: bool) -> None:
     model_top = cand.sort_values("p_longevity", ascending=False).head(100)
     conv = cand[(cand["n_layers_with_evidence"] >= 1) & ~cand["family_already_labelled"]]
     conv_top = conv.sort_values("convergence_score", ascending=False).head(100).copy()
+    # Robustness: in how many of the 4 leave-one-evidence-layer-out rankings does it stay top 100?
+    conv_top["robust_loo_top100"] = evaluate.leave_one_layer_out_topk(scores, conv.index).loc[conv_top.index]
     if not skip_pubmed:
         conv_top = conv_top.join(literature.pubmed_counts(list(conv_top.index)))
     conv_top.to_csv(RESULTS / "novel_candidates_convergent_top100.csv")
@@ -208,6 +214,8 @@ def main(skip_pubmed: bool) -> None:
         "model_only_top100_family_already_labelled": int(model_top["family_already_labelled"].sum()),
         "model_only_top100_direction": model_top["direction_lean"].value_counts().to_dict(),
         "convergent_top100_direction": conv_top["direction_lean"].value_counts().to_dict(),
+        "convergent_top100_robust_all4": int((conv_top["robust_loo_top100"] == 4).sum()),
+        "convergent_top100_robust_ge3": int((conv_top["robust_loo_top100"] >= 3).sum()),
     }
 
     # --------------------------------------------------------- enrichment

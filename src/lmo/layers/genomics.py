@@ -68,15 +68,54 @@ def select_associations(df: pd.DataFrame) -> pd.DataFrame:
     return sel[sel["P-VALUE"] <= 5e-8]
 
 
+def gene_weighted_loci(sel: pd.DataFrame) -> pd.DataFrame:
+    """One row per (association/locus, gene) with a gene weight in [0, 1].
+
+    Studies with genome-wide significant Open Targets credible sets use L2G scores
+    as weights (fine-mapped loci). Studies without them fall back to positional
+    MAPPED_GENE with the weight split evenly across the genes mapped to that SNP.
+    """
+    from . import opentargets
+
+    rows = []
+    for fam in ("longevity", "ageing"):
+        fs = sel[sel["family"] == fam]
+        ids = sorted(fs["STUDY ACCESSION"].unique())
+        t = opentargets.l2g_table(ids)
+        t = t[(t["p"] <= 5e-8) & (t["l2g"] >= 0.05)]
+        covered = set(t["study"])
+        rows.append(pd.DataFrame({"family": fam, "study": t["study"], "locus": t["locus"], "gene": t["gene"],
+                                  "weight": t["l2g"], "p": t["p"], "source": "l2g"}))
+        pos = _explode_genes(fs[~fs["STUDY ACCESSION"].isin(covered)].reset_index(names="assoc"))
+        n_genes = pos.groupby("assoc")["gene"].transform("nunique")
+        rows.append(pd.DataFrame({"family": fam, "study": pos["STUDY ACCESSION"], "locus": pos["assoc"].astype(str),
+                                  "gene": pos["gene"], "weight": 1.0 / n_genes, "p": pos["P-VALUE"],
+                                  "source": "positional"}))
+    out = pd.concat(rows, ignore_index=True).astype({"p": float, "weight": float})
+    out["mlogp"] = (-np.log10(out["p"].clip(lower=1e-300))).clip(upper=50)
+    return out
+
+
 def build() -> tuple[pd.DataFrame, pd.DataFrame]:
     sel = select_associations(load_catalog())
     trait_audit = (sel.groupby(["family", "DISEASE/TRAIT"]).size().rename("n_assoc")
                    .reset_index().sort_values(["family", "n_assoc"], ascending=[True, False]))
-    sel = _explode_genes(sel)
-    sel["mlogp"] = (-np.log10(sel["P-VALUE"].clip(lower=1e-300))).clip(upper=50)
     out = pd.DataFrame(index=universe())
-    for fam_name in ("longevity", "ageing"):
-        s = sel[sel["family"] == fam_name]
-        out[f"gwas_{fam_name}_max_mlogp"] = s.groupby("gene")["mlogp"].max()
-        out[f"gwas_{fam_name}_n_studies"] = s.groupby("gene")["STUDY ACCESSION"].nunique()
+
+    # Primary: fine-mapped (L2G) gene assignment with positional fallback.
+    loci = gene_weighted_loci(sel)
+    loci["w_mlogp"] = loci["weight"] * loci["mlogp"]
+    for fam in ("longevity", "ageing"):
+        s = loci[loci["family"] == fam]
+        out[f"gwas_{fam}_weighted_mlogp"] = s.groupby("gene")["w_mlogp"].max()
+        out[f"gwas_{fam}_l2g_max"] = s[s["source"] == "l2g"].groupby("gene")["weight"].max()
+        out[f"gwas_{fam}_n_studies"] = s[s["weight"] >= 0.5].groupby("gene")["study"].nunique()
+
+    # Sensitivity: purely positional assignment (original layer).
+    pos = _explode_genes(sel)
+    pos["mlogp"] = (-np.log10(pos["P-VALUE"].clip(lower=1e-300))).clip(upper=50)
+    for fam in ("longevity", "ageing"):
+        s = pos[pos["family"] == fam]
+        out[f"gwaspos_{fam}_max_mlogp"] = s.groupby("gene")["mlogp"].max()
+        out[f"gwaspos_{fam}_n_studies"] = s.groupby("gene")["STUDY ACCESSION"].nunique()
     return out.fillna(0.0), trait_audit

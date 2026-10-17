@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Download every public input into data/raw/. ~3.5 GB, mostly GTEx TPM.
+# Download every public input into data/raw/. ~3.7 GB, mostly GTEx TPM.
 # All sources are public summary-level resources; no individual-level data.
 set -euo pipefail
 cd "$(dirname "$0")/../data/raw"
-mkdir -p hagr gwas gtex string ortho gnomad reactome prot epi
+mkdir -p hagr gwas gtex string ortho gnomad reactome prot epi ewas
 get() { [ -s "$1" ] || curl -fL --retry 3 -o "$1" "$2"; }
 
 H=https://genomics.senescence.info
@@ -40,4 +40,9 @@ done
 Z=https://github.com/zhou-lab/InfiniumAnnotationV1/raw/main/Anno
 get epi/HM450.hg38.manifest.gencode.v36.tsv.gz $Z/HM450/HM450.hg38.manifest.gencode.v36.tsv.gz
 get epi/EPIC.hg38.manifest.gencode.v36.tsv.gz $Z/EPIC/EPIC.hg38.manifest.gencode.v36.tsv.gz
+E=https://www.ewascatalog.org/static//docs
+get ewas/ewascatalog-studies.txt.gz $E/ewascatalog-studies.txt.gz
+get ewas/ewascatalog-results.txt.gz $E/ewascatalog-results.txt.gz   # ~175 MB
+# Open Targets credible sets / L2G are fetched by the pipeline per GWAS study and
+# cached under data/raw/opentargets/ (src/lmo/layers/opentargets.py).
 echo "done"

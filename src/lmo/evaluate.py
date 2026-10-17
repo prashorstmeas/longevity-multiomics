@@ -89,3 +89,22 @@ def bootstrap_auc(y: np.ndarray, s: np.ndarray, n: int = 1000, seed: int = 1) ->
             continue
         aucs.append(roc_auc_score(y[i], s[i]))
     return tuple(np.percentile(aucs, [2.5, 97.5]))
+
+
+EV_LAYERS = ["ev_genomics", "ev_transcriptomics", "ev_epigenomics", "ev_proteomics"]
+
+
+def leave_one_layer_out_topk(scores: pd.DataFrame, pool: pd.Index, k: int = 100) -> pd.Series:
+    """How many leave-one-evidence-layer-out rankings keep each pool gene in the top k.
+
+    Each variant drops one human evidence layer from the label-free mean, re-ranks it
+    genome-wide, and recombines it with the model-score percentile exactly as the main
+    convergence score does. Returns counts in 0..len(EV_LAYERS) for the pool genes.
+    """
+    hits = pd.Series(0, index=pool)
+    for layer in EV_LAYERS:
+        others = [c for c in EV_LAYERS if c != layer]
+        lf = scores[others].mean(axis=1, skipna=True).fillna(0).rank(pct=True)
+        conv = np.sqrt(scores["pct_longevity"] * lf).loc[pool]
+        hits.loc[conv.nlargest(k).index] += 1
+    return hits

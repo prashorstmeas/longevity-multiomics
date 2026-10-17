@@ -104,28 +104,34 @@ def fig_direction_transfer():
     _save(fig, "fig4_direction_transfer.png")
 
 
-def fig_convergence():
+# Leads discussed in the README; labels are placed in the figure only if they are in the top N.
+LEADS = ["RUNX2", "FIGN", "NCALD", "HIVEP3", "ZFPM2", "HSD17B12", "PLPP3"]
+
+
+def fig_convergence(n_top: int = 40):
     s = pd.read_parquet(RESULTS / "gene_scores.parquet")
     top = pd.read_csv(RESULTS / "novel_candidates_convergent_top100.csv", index_col=0)
-    clip = lambda v: v.clip(5e-4, 1 - 5e-4)  # noqa: E731
+    clip = lambda v: v.clip(2e-4, 1 - 2e-4)  # noqa: E731
     s = s.assign(x=clip(s["pct_longevity"]), y=clip(s["pct_human_evidence"]))
     unl, lab = s[s["label_any"] == 0], s[s["label_any"] == 1]
-    fig, ax = plt.subplots(figsize=(6.4, 5.4))
+    fig, ax = plt.subplots(figsize=(6.4, 6.0))
     ax.scatter(unl["x"], unl["y"], s=3, color=MUTED, alpha=0.25, lw=0, label="unlabelled genes")
     ax.scatter(lab["x"], lab["y"], s=6, color=BLUE, alpha=0.5, lw=0, label="GenAge model-organism orthologues")
-    t = s.loc[top.index[:25]]
+    t = s.loc[top.index[:n_top]]
     ax.scatter(t["x"], t["y"], s=36, color=ORANGE, ec=SURFACE, lw=1.5,
-               label="top 25 convergent novel candidates", zorder=3)
-    # Label a well-separated subset; the full list is in the candidates table.
-    for g, (dx, dy) in {"RUNX2": (-6, -10), "ASPA": (6, -4), "SLIT2": (-6, 6), "FKBP5": (6, 4),
-                        "HSD17B12": (-6, -12), "SOCS3": (-8, 2)}.items():
-        if g in t.index:
-            ax.annotate(g, (t.at[g, "x"], t.at[g, "y"]), xytext=(dx, dy), textcoords="offset points",
-                        fontsize=8, color=INK, ha="right" if dx < 0 else "left")
+               label=f"top {n_top} convergent novel candidates", zorder=3)
+    # Label the README leads with a leader line, spreading labels down the right margin.
+    leads = [g for g in LEADS if g in t.index]
+    leads = sorted(leads, key=lambda g: -t.at[g, "y"])
+    for i, g in enumerate(leads):
+        ax.annotate(g, (t.at[g, "x"], t.at[g, "y"]), xycoords="data",
+                    xytext=(0.985, 0.97 - i * 0.07), textcoords="axes fraction", ha="right", va="center",
+                    fontsize=8, color=INK,
+                    arrowprops={"arrowstyle": "-", "color": INK2, "lw": 0.6, "shrinkA": 2, "shrinkB": 3})
     ax.set_xscale("logit")
     ax.set_yscale("logit")
-    ax.set_xlim(0.3, 0.9995)
-    ax.set_ylim(0.3, 0.9995)
+    ax.set_xlim(0.3, 0.9998)
+    ax.set_ylim(0.3, 0.9998)
     ticks, names = [0.5, 0.9, 0.99, 0.999], ["50th", "90th", "99th", "99.9th"]
     for axis in (ax.xaxis, ax.yaxis):
         axis.set_major_locator(matplotlib.ticker.FixedLocator(ticks))
@@ -134,7 +140,7 @@ def fig_convergence():
     ax.set_xlabel("Conserved-mechanism prior (percentile of model score, logit scale)")
     ax.set_ylabel("Human ageing multi-omics evidence (percentile, logit scale)")
     ax.set_title("Convergent evidence for novel longevity genes")
-    ax.legend(frameon=True, facecolor=SURFACE, edgecolor=GRID, loc="upper left", fontsize=8, markerscale=2)
+    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=2, fontsize=8, markerscale=2)
     _save(fig, "fig5_convergence.png")
 
 

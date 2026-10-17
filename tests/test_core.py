@@ -64,9 +64,9 @@ def test_label_free_proteomics_ranks_within_measured_and_ignores_protage():
     from lmo.integrate import label_free_score
     n = 21  # 20 measured proteins with |z| from 0 to 4, plus one unmeasured ProtAge member
     X = pd.DataFrame(0.0, index=[f"g{i}" for i in range(n)], columns=[
-        "gwas_longevity_max_mlogp", "gwas_ageing_max_mlogp", "gtex_age_meta_z", "palmer_age_signed",
+        "gwas_longevity_weighted_mlogp", "gwas_ageing_weighted_mlogp", "gtex_age_meta_z", "palmer_age_signed",
         "senescence_signature_signed", "epi_chrono_n_cpgs", "epi_mortality_n_cpgs", "epi_causal_n_cpgs",
-        "epi_n_probes_on_gene", "prot_age_z", "prot_measured", "prot_protage_member"])
+        "epi_ewas_age_n_cpgs", "epi_n_probes_on_gene", "prot_age_z", "prot_measured", "prot_protage_member"])
     X["prot_age_z"] = np.r_[np.linspace(0, 4, 20), np.nan]
     X["prot_measured"] = [1] * 20 + [0]
     X["prot_protage_member"] = [0] * 20 + [1]
@@ -105,3 +105,38 @@ def test_symbol_rescue():
     assert out.iloc[0] == "TP53" and out.iloc[1] == "TP53" and pd.isna(out.iloc[2])
     u = map_uniprot(pd.Series(["P04637", "INVALID_UNIPROT"]))
     assert u.iloc[0] == "TP53" and pd.isna(u.iloc[1])
+
+
+def test_gene_weighted_loci_uses_l2g_and_splits_positional_fallback(monkeypatch):
+    from lmo.layers import genomics, opentargets
+
+    def fake_l2g(ids):
+        rows = [{"study": "GCST_COVERED", "locus": "L1", "variant": "rs1", "p": 1e-10,
+                 "ensembl": "E1", "symbol": "SH2B3", "l2g": 0.9, "gene": "SH2B3"},
+                {"study": "GCST_COVERED", "locus": "L1", "variant": "rs1", "p": 1e-10,
+                 "ensembl": "E2", "symbol": "ATXN2", "l2g": 0.04, "gene": "ATXN2"}]
+        cols = ["study", "locus", "variant", "p", "ensembl", "symbol", "l2g", "gene"]
+        return pd.DataFrame([r for r in rows if r["study"] in ids], columns=cols)
+
+    monkeypatch.setattr(opentargets, "l2g_table", fake_l2g)
+    sel = pd.DataFrame({"family": ["longevity", "longevity"],
+                        "STUDY ACCESSION": ["GCST_COVERED", "GCST_UNCOVERED"],
+                        "MAPPED_GENE": ["SH2B3 - ATXN2", "TP53 - WRAP53"],
+                        "P-VALUE": [1e-10, 1e-9]})
+    loci = genomics.gene_weighted_loci(sel).set_index("gene")
+    # Covered study: L2G only, sub-threshold gene dropped, positional genes ignored.
+    assert loci.loc["SH2B3", "weight"] == pytest.approx(0.9) and loci.loc["SH2B3", "source"] == "l2g"
+    assert "ATXN2" not in loci.index
+    # Uncovered study: positional fallback, weight split across mapped genes.
+    assert loci.loc["TP53", "weight"] == pytest.approx(0.5) and loci.loc["TP53", "source"] == "positional"
+
+
+def test_leave_one_layer_out_topk_counts_layer_dependence():
+    from lmo.evaluate import leave_one_layer_out_topk
+    genes = pd.Index(["robust", "fragile", "g2", "g3"])
+    s = pd.DataFrame({"pct_longevity": [0.9, 0.9, 0.5, 0.5],
+                      "ev_genomics": [0.9, 0.0, 0.5, 0.5], "ev_transcriptomics": [0.9, 0.0, 0.5, 0.5],
+                      "ev_epigenomics": [0.9, 1.0, 0.5, 0.5], "ev_proteomics": [np.nan] * 4}, index=genes)
+    hits = leave_one_layer_out_topk(s, genes, k=1)
+    # 'robust' wins whichever layer is dropped; 'fragile' never does.
+    assert hits["robust"] == 4 and hits["fragile"] == 0
