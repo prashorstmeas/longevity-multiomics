@@ -160,3 +160,10 @@ def test_audit_direction_and_evidence_rules():
     assert w.loc["stdh-2", "audit_direction"] == "anti" and w.loc["stdh-2", "evidence"] == "strong"  # p <= 0.001
     assert w.loc["ctl-2", "audit_direction"] == "ns"
     assert "daf-16" not in w.index  # control genes and combined RNAi are excluded
+
+
+def test_model_factories_pass_class_weight():
+    from lmo import model
+    assert model.hgb().class_weight is None
+    assert model.hgb(class_weight="balanced").class_weight == "balanced"
+    assert model.logreg(class_weight="balanced")[-1].class_weight == "balanced"

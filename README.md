@@ -233,6 +233,32 @@ The worm labels come from GenAge, so I audited GenAge against the full result ta
 
 **Decision.** The GenAge-only run stays primary: its labels have a single documented provenance, and the augmentation does not change model quality. The augmented outputs are kept as a sensitivity analysis. HSD17B12 should be described as "pro-longevity in worm screens but uncurated", not as novel. Correcting the pro/anti imbalance would need more than these 20 genes, e.g. re-weighting or a curation pass over many more screens.
 
+### Class reweighting for the direction model (18/10/2026)
+
+GenAge direction labels are 37% pro, mouse-supported genes are 62% pro, and the audit found pro results under-curated. So I retrained Task B with `class_weight="balanced"`, for both gradient boosting and logistic regression, and evaluated four ways:
+- gene-level CV;
+- community-held-out CV;
+- invertebrate → mouse transfer;
+- a zero-shot hold-out of the 20 audit-only genes (15 pro).
+
+Script: [scripts/direction_reweighting.py](scripts/direction_reweighting.py); results: [results/direction_reweighting/](results/direction_reweighting/).
+
+| Setting (n, observed pro share) | AUROC, unweighted → balanced | Balanced accuracy at 0.5 | Mean P(pro) |
+|---|---|---|---|
+| Gene-level CV (1,139, 0.37) | 0.770 → 0.772 | 0.667 → 0.690 | 0.35 → 0.40 |
+| Community CV (1,139, 0.37) | 0.606 → 0.609 | 0.548 → 0.558 | 0.36 → 0.42 |
+| Invertebrate → mouse (120, 0.62) | 0.515 → 0.515 | 0.522 → 0.480 | 0.42 → 0.49 |
+| Audit hold-out (20, 0.75) | 0.440 → 0.400 | 0.600 → 0.633 | 0.29 → 0.36 |
+
+(Gradient boosting shown; logistic regression behaves the same way. Mouse transfer balanced accuracy 0.564 → 0.464; audit 0.433 → 0.300.)
+
+**Reading.**
+- **Reweighting moves probabilities, not ranking.** AUROC is unchanged in every setting, and candidate P(pro) ranks correlate at Spearman 0.97 between the weighted and unweighted models.
+- **It helps only within the GenAge label distribution.** It shifts P(pro) towards pro and slightly improves balanced accuracy there, but not on the two out-of-distribution tests. On mouse transfer and the audit hold-out the ranking is at or below chance, so no recalibration can produce correct calls.
+- **The failure is a transfer problem, not imbalance.** The features carry little direction signal that generalises across species and curation sources.
+
+**Decision.** Keep the unweighted model. The candidate `direction_lean` already uses a threshold relative to the label prior (±0.15), which achieves the same shift without pretending the classes are balanced in nature. Reweighted P(pro) for the leads is in `results/direction_reweighting/candidate_p_pro_by_variant.csv`. RUNX2, FIGN, HIVEP3 and ZFPM2 are pro under every variant. NLGN1 stays anti, contradicting its calorie-restriction literature. HSD17B12 and NCALD cross 0.5 only under balanced weighting.
+
 ## Limitations
 
 - **Positive-unlabelled labels.** GenAge covers a small, biased sample of tested genes, so genuine longevity genes sit among the "negatives". Scores rank genes; they are not probabilities.
@@ -265,6 +291,7 @@ uv run pytest
 | `src/lmo/labels.py` | GenAge → human orthologue labels; held-out validation sets |
 | `src/lmo/layers/` | One module per omics layer; `opentargets.py` fetches and caches L2G credible sets |
 | `src/lmo/integrate.py` | Feature matrix, label-free evidence score |
+| `scripts/direction_reweighting.py` | Class-reweighting experiment for the direction model |
 | `src/lmo/model.py` | Fold-safe CV, propagation, transfer tests |
 | `src/lmo/audit.py`, `scripts/run_audit.py` | GenAge label-curation audit against worm RNAi screens |
 | `data/curation/`, `scripts/curation/` | Transcribed screen tables (with verbatim rows) and the scripts that rebuild them |

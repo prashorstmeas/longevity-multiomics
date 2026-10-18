@@ -36,15 +36,16 @@ from .layers.interactome import RWR
 SEED = 20261010
 
 
-def hgb() -> HistGradientBoostingClassifier:
+def hgb(class_weight: str | dict | None = None) -> HistGradientBoostingClassifier:
     return HistGradientBoostingClassifier(learning_rate=0.05, max_iter=300, max_leaf_nodes=15,
                                           min_samples_leaf=40, l2_regularization=1.0,
-                                          early_stopping=False, random_state=SEED)
+                                          early_stopping=False, random_state=SEED,
+                                          class_weight=class_weight)
 
 
-def logreg():
+def logreg(class_weight: str | dict | None = None):
     return make_pipeline(SimpleImputer(strategy="median", add_indicator=True), StandardScaler(),
-                         LogisticRegression(C=0.1, max_iter=2000))
+                         LogisticRegression(C=0.1, max_iter=2000, class_weight=class_weight))
 
 
 @dataclass
