@@ -59,7 +59,9 @@
 - [x] Orthologue lifespan check for HSD17B12: fly spidey adult knockdown shortens lifespan (Chiang 2016); worm let-767 no baseline lifespan data (Garcia 2023 full text read: ER-stress survival only); yeast IFA38 none; mouse KO embryonic lethal (17/10/2026)
 - [x] Worm RNAi lifespan screens: stdh-1/dod-8 and stdh-2/dod-10 RNAi shorten daf-2 lifespan (Murphy 2003 Table 2s); let-767 absent from Hansen/Curran/Murphy/Sinha hit lists; evidence in results/hsd17b12_orthologue_evidence.csv (17/10/2026)
 - [ ] Hamilton 2005 and Lee 2003 supplements (not retrievable), WormBase curation (Cloudflare)
-- [ ] Consider a label-curation audit: GenAge omits significant Murphy 2003 class-1 RNAi results (dod-8, dod-10, mtl-1, ctl-1/2, dao-3) while listing sip-1 from the same panel
+- [x] GenAge label-curation audit vs Murphy 2003, Hansen 2005, Curran 2007, Sinha 2014 (18/10/2026): 81% of significant 'RNAi shortens' genes missing vs 9% of 'extends'; 20 new human labels; hold-out AUROC 0.58, direction AUROC 0.32
+- [ ] Retrain Task A/B with audit-augmented labels (and a version down-weighting pro labels' scarcity) and compare direction calibration
+- [ ] Extend audit to Hamilton 2005 / Lee 2003 if supplements become retrievable
 - [ ] Full-text read of the ELOVL2 retina paper (Chen 2020)
 - [ ] Systematic literature screen of the remaining robust candidates (could be one subagent per gene)
 - [ ] Direction: mammal-only training still pending more labels

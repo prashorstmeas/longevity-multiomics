@@ -140,3 +140,23 @@ def test_leave_one_layer_out_topk_counts_layer_dependence():
     hits = leave_one_layer_out_topk(s, genes, k=1)
     # 'robust' wins whichever layer is dropped; 'fragile' never does.
     assert hits["robust"] == 4 and hits["fragile"] == 0
+
+
+@pytest.mark.skipif(not (RAW / "worm" / "Caenorhabditis_elegans.gene_info.gz").exists(),
+                    reason="worm gene_info not downloaded")
+def test_audit_direction_and_evidence_rules():
+    from lmo import audit
+    rows = pd.DataFrame({
+        "source_id": ["s"] * 6,
+        "sequence_name": ["C06B3.4", "C06B3.4", "F11A5.12", "Y54G11A.5b", "", ""],
+        "gene_name_as_printed": ["", "", "", "ctl-2", "daf-16", "ctl-1+ctl-2"],
+        "combined_rnai": ["0", "0", "0", "0", "0", "1"],
+        "significant_p05": ["1", "1", "1", "0", "1", "1"],
+        "effect": ["shorten", "shorten", "extend", "ns", "shorten", "shorten"],
+        "p_value": [0.01, 0.02, 0.0001, 0.3, 0.0001, 0.0001],
+    })
+    w = audit.worm_gene_summary(audit.resolve(rows)).set_index("worm_symbol")
+    assert w.loc["stdh-1", "audit_direction"] == "pro" and w.loc["stdh-1", "evidence"] == "strong"  # 2 trials
+    assert w.loc["stdh-2", "audit_direction"] == "anti" and w.loc["stdh-2", "evidence"] == "strong"  # p <= 0.001
+    assert w.loc["ctl-2", "audit_direction"] == "ns"
+    assert "daf-16" not in w.index  # control genes and combined RNAi are excluded

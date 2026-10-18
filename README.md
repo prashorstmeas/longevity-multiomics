@@ -165,6 +165,42 @@ Searches: symbol(s) AND (aging OR ageing OR longevity OR lifespan OR frailty [OR
 - **All convergent candidates:** circadian CRY:PER complex phosphorylation and degradation (q = 0.01–0.03), driven in part by PER3.
 - **Model-only top 200:** dominated by the cytosolic ribosome (q ~ 1e-44). This is the known "reduced translation extends lifespan" axis rehashed through paralogues, which is why the convergence and family filters exist.
 
+### GenAge label-curation audit (18/10/2026)
+
+The worm labels come from GenAge, so I audited GenAge against the full result tables of four published *C. elegans* RNAi lifespan screens whose supplements are accessible: [Murphy et al. 2003](https://doi.org/10.1038/nature01789) (DAF-16 targets), [Hansen et al. 2005](https://doi.org/10.1371/journal.pgen.0010017) (genome-wide), [Curran & Ruvkun 2007](https://doi.org/10.1371/journal.pgen.0030056) (essential genes, adult-onset RNAi) and [Sinha & Rae 2014](https://doi.org/10.1371/journal.pone.0101970) (germline-less longevity).
+
+**Extraction and checking.**
+- Every tested clone (549 rows, including non-significant ones) was transcribed into [data/curation/](data/curation/) with the verbatim source row. Each table has a script in [scripts/curation/](scripts/curation/) that regenerates it from the raw supplement and fails if any number is not in its source row.
+- Each extraction was checked independently: verbatim rows against the source text, Curran Table 1 rows against the original table image, and Hansen's cells against the .doc string table.
+- Excluded:
+  - Murphy panel f, which duplicates panel k;
+  - Sinha Table S8, a pathogen-survival assay rather than lifespan;
+  - combined-clone RNAi;
+  - the *daf-2*/*daf-16*/*eri-1* controls;
+  - Hansen's "appeared unhealthy" trials.
+- Clones were mapped to WormBase genes through NCBI gene_info. 9 rows did not resolve (combined clones, retired or typo'd names such as ZK355.E).
+
+**Extraction validity.** Where a gene *is* in GenAge, the extracted direction agrees with GenAge for 101 of 106 genes (95%). The 5 disagreements (*fat-4*, *ins-18*, *mdl-1* pro vs GenAge anti; *inf-1*, *mcm-2* anti vs GenAge pro) are context-dependent effects in different backgrounds, not transcription errors.
+
+**What GenAge leaves out** ([results/genage_audit_summary.json](results/genage_audit_summary.json), [results/genage_audit_worm_genes.csv](results/genage_audit_worm_genes.csv)):
+
+| Significant RNAi effect (p < 0.05) | Genes | In GenAge | Missing |
+|---|---|---|---|
+| Extends lifespan ("anti-longevity") | 109 | 99 | **10 (9%)** |
+| Shortens lifespan ("pro-longevity") | 47 | 9 | **38 (81%)** |
+| Both, in different trials | 8 | 7 | 1 |
+
+- **The gap is direction-biased and concentrated in Murphy 2003.** All 25 DAF-16 class-2 genes whose RNAi extended lifespan are listed. 52 of the 59 significant class-1 results, where RNAi *shortened* *daf-2* longevity, are not.
+- **Likely reason:** curators discount "RNAi shortens lifespan" because it can reflect general sickness. That is a defensible policy, but it means GenAge's pro-longevity labels are under-sampled relative to its anti-longevity labels, and the pro/anti model (Task B) learns from that skew.
+
+**Impact on this project** ([results/genage_audit_human_impact.csv](results/genage_audit_human_impact.csv)):
+- **New labels:** 49 missing worm genes map to 45 human orthologues. 25 of those are already labelled via other orthologues; **20 would become newly labelled** (14 with strong worm evidence, i.e. significant in ≥ 2 trials or p ≤ 0.001). Several come in paralogue families from one worm gene: *aqp-1* → AQP3/7/9/10, and *cyp-35B1* → five CYP2 genes at only 3/9 orthology algorithms.
+- **Hold-out ranking:** the current model never saw these 20 genes as labels, so they are a natural hold-out set. It ranks them only weakly above other unlabelled genes: AUROC 0.58 (95% CI 0.44–0.72), Mann-Whitney p = 0.09, 1 in the top 500 vs 0.6 expected. The label-free human evidence does not separate them at all (AUROC 0.46).
+- **Hold-out direction:** 15 of the 20 are pro-longevity by the worm evidence, but the model's direction score runs backwards (AUROC 0.32, 95% CI 0.05–0.65). The interval is wide, but the sign matches the HSD17B12 and NLGN1 cases. Direction calls trained on GenAge are likely biased towards "anti".
+- **Novel candidates:** of the 100 convergent novel candidates, only **HSD17B12** is an uncurated positive (worm *stdh-1*/*stdh-2*, pro). Everything else on the list remains novel with respect to these four screens.
+
+**Scope.** Four screens with accessible full tables. Hamilton et al. 2005 and Lee et al. 2003 supplements could not be retrieved, and GenAge also curates many single-gene papers not covered here, so these numbers describe these screens, not GenAge as a whole.
+
 ## Limitations
 
 - **Positive-unlabelled labels.** GenAge covers a small, biased sample of tested genes, so genuine longevity genes sit among the "negatives". Scores rank genes; they are not probabilities.
@@ -176,7 +212,7 @@ Searches: symbol(s) AND (aging OR ageing OR longevity OR lifespan OR frailty [OR
   - **Blood-dominated EWAS:** most age-EWAS analyses are whole blood, so cell-composition shifts with age can masquerade as gene-level change.
   - **No direction:** CpG-to-gene direction is not inferable from methylation alone.
 - **Plasma proteome coverage** is limited to the ~2,750 genes on SomaScan.
-- **Direction is the weakest output.** Treat pro/anti leans as hypotheses for experiments, not findings. The NLGN1 literature already contradicts one lean.
+- **Direction is the weakest output.** Treat pro/anti leans as hypotheses for experiments, not findings. The NLGN1 and HSD17B12 evidence contradicts two leans, and the curation audit shows GenAge under-samples "RNAi shortens lifespan" (pro-longevity) results, which likely biases calls towards anti.
 - **Ranking volatility.** Adding a layer reshuffles the list. Prefer candidates with `robust_loo_top100` = 4.
 - **Literature check is a screen.** Abstracts of the leads were read; the remaining 90+ candidates have PubMed counts only.
 
@@ -188,6 +224,7 @@ bash scripts/download_data.sh          # ~3.7 GB, public summary data only
 uv run python scripts/run_pipeline.py  # ~10 min on 32 cores (+5 min GTEx regressions and ~2 min Open Targets fetch on first run)
 uv run python scripts/annotate_candidates.py
 uv run python -m lmo.figures
+uv run python scripts/run_audit.py      # GenAge curation audit (uses data/curation/)
 uv run pytest
 ```
 
@@ -197,6 +234,8 @@ uv run pytest
 | `src/lmo/layers/` | One module per omics layer; `opentargets.py` fetches and caches L2G credible sets |
 | `src/lmo/integrate.py` | Feature matrix, label-free evidence score |
 | `src/lmo/model.py` | Fold-safe CV, propagation, transfer tests |
+| `src/lmo/audit.py`, `scripts/run_audit.py` | GenAge label-curation audit against worm RNAi screens |
+| `data/curation/`, `scripts/curation/` | Transcribed screen tables (with verbatim rows) and the scripts that rebuild them |
 | `src/lmo/evaluate.py` | Univariate tests, external validation, enrichment, bootstrap, leave-one-layer-out robustness |
 | `results/metrics.json` | All headline metrics |
 | `results/gene_scores.parquet` | Every protein-coding gene: model scores, evidence, labels, family flags |

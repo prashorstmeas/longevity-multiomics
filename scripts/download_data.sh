@@ -3,7 +3,7 @@
 # All sources are public summary-level resources; no individual-level data.
 set -euo pipefail
 cd "$(dirname "$0")/../data/raw"
-mkdir -p hagr gwas gtex string ortho gnomad reactome prot epi ewas
+mkdir -p hagr gwas gtex string ortho gnomad reactome prot epi ewas worm screens
 get() { [ -s "$1" ] || curl -fL --retry 3 -o "$1" "$2"; }
 
 H=https://genomics.senescence.info
@@ -45,4 +45,14 @@ get ewas/ewascatalog-studies.txt.gz $E/ewascatalog-studies.txt.gz
 get ewas/ewascatalog-results.txt.gz $E/ewascatalog-results.txt.gz   # ~175 MB
 # Open Targets credible sets / L2G are fetched by the pipeline per GWAS study and
 # cached under data/raw/opentargets/ (src/lmo/layers/opentargets.py).
+# Worm RNAi lifespan screen supplements for the GenAge curation audit (scripts/curation/).
+mkdir -p screens/murphy2003
+for id in PMC1847696 PMC1183531 PMC4122342; do   # Curran 2007, Hansen 2005, Sinha 2014
+  [ -d screens/$id ] || { mkdir -p screens/$id && curl -fL -o screens/$id/supp.zip \
+    "https://www.ebi.ac.uk/europepmc/webservices/rest/$id/supplementaryFiles" && (cd screens/$id && unzip -oq supp.zip && rm supp.zip); }
+done
+for f in MOESM2_ESM.xls MOESM3_ESM.pdf; do   # Murphy 2003 class list and Table 2s
+  get screens/murphy2003/$f "https://static-content.springer.com/esm/art%3A10.1038%2Fnature01789/MediaObjects/41586_2003_BFnature01789_$f"
+done
+get worm/Caenorhabditis_elegans.gene_info.gz https://ftp.ncbi.nlm.nih.gov/gene/DATA/GENE_INFO/Invertebrates/Caenorhabditis_elegans.gene_info.gz
 echo "done"

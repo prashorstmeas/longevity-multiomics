@@ -1,0 +1,69 @@
+{
+  "rows": 549,
+  "rows_unresolved_to_wormbase": 9,
+  "rows_per_source": {
+    "hansen2005": 210,
+    "murphy2003": 202,
+    "curran2007": 132,
+    "sinha2014": 5
+  },
+  "worm_genes_tested": 190,
+  "worm_genes_significant": 164,
+  "worm_genes_significant_by_direction": {
+    "anti": 109,
+    "pro": 47,
+    "conflict": 8
+  },
+  "significant_in_genage": 115,
+  "significant_missing_from_genage": 49,
+  "missing_by_evidence": {
+    "strong": 34,
+    "weak": 15
+  },
+  "missing_by_source": {
+    "murphy2003": 41,
+    "curran2007": 4,
+    "hansen2005": 3,
+    "sinha2014": 1
+  },
+  "human_orthologues_of_missing": 45,
+  "human_already_labelled": 25,
+  "human_newly_labelled": 20,
+  "human_newly_labelled_strong": 14,
+  "holdout": {
+    "n_new_positive_human_genes": 20,
+    "auroc_p_longevity": 0.5849852914690521,
+    "auroc_ci95": [
+      0.4400994347262953,
+      0.7197439451748049
+    ],
+    "mannwhitney_p_greater": 0.09413165393284656,
+    "auroc_label_free": 0.4645824578255388,
+    "hits_in_top500": 1,
+    "expected_in_top500": 0.5996282304970918,
+    "direction_n": 20,
+    "direction_n_pro": 15,
+    "direction_auroc_p_pro": 0.32,
+    "direction_auroc_ci95": [
+      0.05263157894736842,
+      0.646017156862745
+    ]
+  },
+  "genage_agreement_where_listed": {
+    "anti": {
+      "anti": 95,
+      "pro": 3
+    },
+    "other": {
+      "anti": 2,
+      "pro": 0
+    },
+    "pro": {
+      "anti": 2,
+      "pro": 6
+    }
+  },
+  "convergent_top100_that_are_uncurated_positives": [
+    "HSD17B12"
+  ]
+}
