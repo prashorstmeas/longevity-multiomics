@@ -201,6 +201,38 @@ The worm labels come from GenAge, so I audited GenAge against the full result ta
 
 **Scope.** Four screens with accessible full tables. Hamilton et al. 2005 and Lee et al. 2003 supplements could not be retrieved, and GenAge also curates many single-gene papers not covered here, so these numbers describe these screens, not GenAge as a whole.
 
+#### Retraining with audit-augmented labels (18/10/2026)
+
+**Setup.** The 48 audit worm genes missing from GenAge (38 pro, 10 anti; the one conflicting gene excluded) were added as GenAge-style labels, and the whole pipeline was rerun into [results/augmented/](results/augmented/) (`LMO_RESULTS=results/augmented uv run python scripts/run_pipeline.py --augment-labels`). The baseline rerun from the same code reproduced every committed metric exactly. Comparison: [scripts/compare_labels.py](scripts/compare_labels.py) → [results/augmented/comparison.json](results/augmented/comparison.json).
+
+**Label changes.**
+- 20 human genes became newly labelled.
+- 20 existing *anti* labels became *conflicts*, because an audit "pro" orthologue tied them, and so dropped out of direction training.
+- Net: pro 420 → 435, anti 719 → 704; the pro share of direction labels went from 0.37 to 0.38.
+
+| Metric | Baseline | Augmented |
+|---|---|---|
+| Task A AUROC, gene-level / community CV | 0.770 / 0.711 | 0.772 / 0.710 |
+| Task A, invertebrate → mouse transfer | 0.653 (0.60–0.70) | 0.673 (0.62–0.72) |
+| **Direction on the same 1,119 genes** (out-of-fold) | 0.769 (0.74–0.80) | 0.774 (0.75–0.80) |
+| Direction on the same 120 mouse-supported genes | 0.635 (0.53–0.73) | 0.640 (0.53–0.74) |
+| Direction, community CV | 0.602 ± 0.036 | 0.556 ± 0.042 |
+| Direction, invertebrate → mouse transfer | 0.515 (0.41–0.61) | 0.468 (0.37–0.57) |
+| Audit genes' direction | 0.32 zero-shot | 0.68 out-of-fold |
+
+**Reading.**
+- **No measurable effect.** Adding 20 genes (+1.7%) does not change performance on any like-for-like comparison: all differences sit well inside the intervals.
+- **The audit-gene jump is expected.** They are now training labels. It is partly inflated, because paralogue families (four aquaporins, five CYP2s) put a sibling in each training fold.
+- **The direction problem is not fixed.** The skew GenAge's curation introduces is still there.
+- **Direction calls shift slightly towards pro.** Mean P(pro) over unlabelled genes rises from 0.397 to 0.416. Contested leads move towards pro: HSD17B12 0.30 → 0.45, PLPP3 0.32 → 0.50, NLGN1 0.02 → 0.10.
+
+**Candidates.**
+- **Overlap:** 75 of the top 100 are shared. HSD17B12 leaves the list (it is now a labelled pro-longevity gene).
+- **Who moves:** most of the 25 swaps involve genes that were already fragile (robustness 2–3 of 4).
+- **The leads hold:** FIGN, NCALD, HIVEP3 and ZFPM2 stay in the top 100 and survive all four layer drops in both runs. HIVEP3 rises from rank 22 to 4; ZFPM2 falls from 30 to 72.
+
+**Decision.** The GenAge-only run stays primary: its labels have a single documented provenance, and the augmentation does not change model quality. The augmented outputs are kept as a sensitivity analysis. HSD17B12 should be described as "pro-longevity in worm screens but uncurated", not as novel. Correcting the pro/anti imbalance would need more than these 20 genes, e.g. re-weighting or a curation pass over many more screens.
+
 ## Limitations
 
 - **Positive-unlabelled labels.** GenAge covers a small, biased sample of tested genes, so genuine longevity genes sit among the "negatives". Scores rank genes; they are not probabilities.

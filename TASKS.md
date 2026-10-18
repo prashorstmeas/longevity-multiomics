@@ -60,7 +60,8 @@
 - [x] Worm RNAi lifespan screens: stdh-1/dod-8 and stdh-2/dod-10 RNAi shorten daf-2 lifespan (Murphy 2003 Table 2s); let-767 absent from Hansen/Curran/Murphy/Sinha hit lists; evidence in results/hsd17b12_orthologue_evidence.csv (17/10/2026)
 - [ ] Hamilton 2005 and Lee 2003 supplements (not retrievable), WormBase curation (Cloudflare)
 - [x] GenAge label-curation audit vs Murphy 2003, Hansen 2005, Curran 2007, Sinha 2014 (18/10/2026): 81% of significant 'RNAi shortens' genes missing vs 9% of 'extends'; 20 new human labels; hold-out AUROC 0.58, direction AUROC 0.32
-- [ ] Retrain Task A/B with audit-augmented labels (and a version down-weighting pro labels' scarcity) and compare direction calibration
+- [x] Retrain with audit-augmented labels (18/10/2026): no measurable change on like-for-like metrics; leads robust; HSD17B12 becomes labelled; baseline kept primary, augmented in results/augmented/
+- [ ] Direction imbalance: try class re-weighting or calibration for pro vs anti, evaluated on the common-gene and mouse sets
 - [ ] Extend audit to Hamilton 2005 / Lee 2003 if supplements become retrievable
 - [ ] Full-text read of the ELOVL2 retina paper (Chen 2020)
 - [ ] Systematic literature screen of the remaining robust candidates (could be one subagent per gene)

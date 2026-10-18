@@ -42,9 +42,28 @@ def orthology() -> pd.DataFrame:
     return o[["species", "Gene1Symbol", "human", "n_algos"]].rename(columns={"Gene1Symbol": "model_symbol"})
 
 
-def build_labels() -> tuple[pd.DataFrame, dict]:
+def audit_additions() -> pd.DataFrame:
+    """Worm genes with a significant RNAi lifespan effect in the curated screens but absent
+    from GenAge (see audit.py), as GenAge-style rows. Genes with conflicting directions are skipped."""
+    from . import audit  # local import: audit depends on this module
+
+    w = audit.worm_gene_summary(audit.resolve(audit.load_screens()))
+    w = w[~w["in_genage"] & w["audit_direction"].isin(["pro", "anti"])]
+    return pd.DataFrame({
+        "symbol": w["worm_symbol"].to_numpy(),
+        "organism": "Caenorhabditis elegans",
+        "longevity influence": w["audit_direction"].map({"pro": "Pro-Longevity", "anti": "Anti-Longevity"}).to_numpy(),
+        "label_source": "audit",
+    })
+
+
+def build_labels(augment: bool = False) -> tuple[pd.DataFrame, dict]:
+    """GenAge-derived human labels; augment=True adds the curation-audit worm genes."""
     m = pd.read_csv(RAW / "hagr" / "genes_models_genes" / "genage_models.csv")
-    m = m[m["longevity influence"].isin(["Pro-Longevity", "Anti-Longevity"])]
+    m = m[m["longevity influence"].isin(["Pro-Longevity", "Anti-Longevity"])].assign(label_source="genage")
+    if augment:
+        add = audit_additions()
+        m = pd.concat([m, add], ignore_index=True)
     m = m.assign(species=m["organism"].map(SPECIES))
     stats = {"genage_model_genes_directional": len(m),
              "dropped_unsupported_species": int(m["species"].isna().sum())}
@@ -61,10 +80,13 @@ def build_labels() -> tuple[pd.DataFrame, dict]:
     piv = (j.assign(d=j["longevity influence"].map({"Pro-Longevity": "n_pro", "Anti-Longevity": "n_anti"}))
              .groupby(["human", "d"]).size().unstack(fill_value=0))
     species_support = j.groupby("human")["species"].agg(lambda s: ",".join(sorted(set(s))))
+    # "audit" only when every supporting model gene came from the curation audit.
+    label_source = j.groupby("human")["label_source"].agg(lambda s: "audit" if set(s) == {"audit"} else "genage")
 
     lab = pd.DataFrame(index=universe())
     lab = lab.join(piv).fillna(0).astype(int)
     lab["species_support"] = species_support.reindex(lab.index)
+    lab["label_source"] = label_source.reindex(lab.index)
     lab["label_any"] = ((lab["n_pro"] + lab["n_anti"]) > 0).astype(int)
     lab["direction"] = pd.NA
     lab.loc[lab["n_pro"] > lab["n_anti"], "direction"] = "pro"
@@ -74,6 +96,9 @@ def build_labels() -> tuple[pd.DataFrame, dict]:
     lab.index.name = "gene"
 
     stats.update({
+        "augmented": augment,
+        "audit_model_genes_added": int((m["label_source"] == "audit").sum()),
+        "human_genes_labelled_only_by_audit": int((lab["label_source"] == "audit").sum()),
         "human_genes_labelled": int(lab["label_any"].sum()),
         "human_pro": int((lab["direction"] == "pro").sum()),
         "human_anti": int((lab["direction"] == "anti").sum()),

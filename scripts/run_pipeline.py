@@ -23,12 +23,14 @@ warnings.filterwarnings("ignore", category=UserWarning)
 PRIMARY = [c for cols in integrate.LAYERS.values() for c in cols]
 
 
-def main(skip_pubmed: bool) -> None:
+def main(skip_pubmed: bool, augment: bool = False) -> None:
     metrics: dict = {}
 
     # ---------------------------------------------------------------- data
-    lab, lab_stats = build_labels()
-    lab.to_parquet(PROC / "labels.parquet")
+    lab, lab_stats = build_labels(augment=augment)
+    lab.to_parquet(RESULTS / "labels.parquet")
+    if not augment:
+        lab.to_parquet(PROC / "labels.parquet")  # baseline labels are what the curation audit compares against
     metrics["labels"] = lab_stats
     X = integrate.feature_matrix()
     X.to_parquet(PROC / "feature_matrix.parquet")
@@ -240,4 +242,9 @@ def main(skip_pubmed: bool) -> None:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--skip-pubmed", action="store_true")
-    main(ap.parse_args().skip_pubmed)
+    ap.add_argument("--augment-labels", action="store_true",
+                    help="add GenAge curation-audit worm genes to the labels; set LMO_RESULTS to keep outputs apart")
+    args = ap.parse_args()
+    if args.augment_labels and RESULTS.name == "results":
+        raise SystemExit("--augment-labels would overwrite the baseline; run with LMO_RESULTS=results/augmented")
+    main(args.skip_pubmed, args.augment_labels)
