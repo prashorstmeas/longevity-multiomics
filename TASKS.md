@@ -63,9 +63,10 @@
 - [x] Retrain with audit-augmented labels (18/10/2026): no measurable change on like-for-like metrics; leads robust; HSD17B12 becomes labelled; baseline kept primary, augmented in results/augmented/
 - [x] Direction class reweighting (18/10/2026): AUROC unchanged everywhere; calibration shifts toward pro; no gain on mouse transfer or audit hold-out; unweighted kept
 - [x] eQTL colocalisation direction for the leads (18/10/2026): ZFPM2 anti (28/32, 19 tissues, gene-specific locus); HSD17B12 pro (5/6, agrees with worm/fly); others none/mixed; trait orientation anchor-checked
-- [ ] Extend coloc direction to all 100 convergent candidates (and check concordance with model leans genome-wide)
+- [x] Coloc direction across all 100 candidates (18/10/2026): 14 called (5 strong); model lean agrees with 1/4 strong; calibration vs GenAge 7/15 (chance); 3 parental-longevity attained-age GWAS coded higher=earlier death, auto-excluded
 - [ ] Verify Atkins 2021 frailty-index orientation (no anchor found) and Roberts 2020 youthful-appearance coding from the papers
 - [ ] Extend audit to Hamilton 2005 / Lee 2003 if supplements become retrievable
 - [ ] Full-text read of the ELOVL2 retina paper (Chen 2020)
 - [ ] Systematic literature screen of the remaining robust candidates (could be one subagent per gene)
 - [ ] Direction: mammal-only training still pending more labels
+- [ ] Coloc calibration has no power (15 labelled genes): consider mouse knockout lifespan data (MGI phenotypes) or human LoF burden direction as an independent direction benchmark

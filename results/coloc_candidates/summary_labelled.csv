@@ -1,0 +1,42 @@
+gene,loci,colocs_all_qtl,colocs_strong_expr,colocs_signed,n_pro,n_anti,tissues_signed,projects_signed,coloc_direction,traits,net,evidence_tier
+APOE,30,72,51,36,17,19,1,2,mixed,Biological age (BioAge); Hospital frailty risk score; Lifespan; Longevity; Longevity (100 years and older); Longevity (85 years and older); Longevity (90 years and older); Longevity (age >90th survival percentile); Longevity (age >99th survival percentile); Parental lifespan; Parental longevity (both parents in top 10%); Parental longevity (combined parental age at death); Parental longevity (father's age at death); Parental longevity (mother's age at death),-0.05555555555555555,
+ARHGEF3,1,3,1,1,0,1,1,1,anti,Frailty (Factor 3 - Multimorbidity),-1.0,weak
+ATG7,1,82,9,5,0,5,4,2,anti,Frailty (Factor 3 - Multimorbidity),-1.0,moderate
+CYP2J2,1,4,2,2,2,0,2,1,pro,DNA methylation PhenoAge acceleration,1.0,weak
+DIS3,1,11,9,0,0,0,0,0,none,,,
+EFEMP1,1,39,10,8,3,5,7,2,mixed,Youthful appearance (self-reported),-0.25,
+EPC1,1,1,0,0,0,0,0,0,none,,,
+FADS1,1,135,91,0,0,0,0,0,none,,,
+FADS2,1,58,23,0,0,0,0,0,none,,,
+FN1,1,6,3,0,0,0,0,0,none,,,
+FOXP2,1,8,5,5,0,5,3,1,anti,Frailty index,-1.0,weak
+G3BP1,1,31,22,0,0,0,0,0,none,,,
+GADD45G,1,20,5,2,0,2,2,2,anti,Frailty (Factor 4 - Metabolic Problems),-1.0,weak
+GDI2,2,42,3,0,0,0,0,0,none,,,
+HIPK2,1,2,2,2,2,0,2,1,pro,Frailty (Factor 3 - Multimorbidity),1.0,weak
+HTT,1,18,2,2,1,1,2,2,mixed,Frailty index,0.0,
+KAT6B,1,1,0,0,0,0,0,0,none,,,
+KDM4B,1,2,2,1,0,1,1,1,anti,Frailty (Factor 5 - Poorer Cognition),-1.0,weak
+MAP2K2,1,1,1,1,0,1,1,1,anti,DNA methylation PhenoAge acceleration,-1.0,weak
+MLLT10,1,1,0,0,0,0,0,0,none,,,
+MXD4,1,58,10,0,0,0,0,0,none,,,
+NFKB1,1,8,4,3,3,0,2,3,pro,DNA methylation Hannum age acceleration,1.0,moderate
+PARP1,5,1540,717,0,0,0,0,0,none,,,
+PATJ,1,8,0,0,0,0,0,0,none,,,
+PIK3CB,1,12,9,0,0,0,0,0,none,,,
+PLCB4,1,1,1,0,0,0,0,0,none,,,
+PPARG,1,12,7,4,0,4,3,2,anti,Youthful appearance (self-reported),-1.0,moderate
+PPP3R1,1,9,5,5,0,5,5,3,anti,Frailty (Factor 5 - Poorer Cognition),-1.0,moderate
+PPP4R3A,2,102,38,0,0,0,0,0,none,,,
+PSMB5,1,38,26,0,0,0,0,0,none,,,
+RERE,1,1,1,1,1,0,1,1,pro,Intrinsic epigenetic age acceleration,1.0,weak
+RPL35A,2,4,1,0,0,0,0,0,none,,,
+RPS8,1,1,1,0,0,0,0,0,none,,,
+SMC4,1,31,21,0,0,0,0,0,none,,,
+SSRP1,1,6,1,1,1,0,1,1,pro,Intrinsic epigenetic age acceleration,1.0,weak
+STXBP5,1,15,2,2,1,1,2,2,mixed,Frailty (Factor 3 - Multimorbidity),0.0,
+TBXAS1,1,2,1,0,0,0,0,0,none,,,
+TERF2,3,39,30,0,0,0,0,0,none,,,
+TERT,1,2,1,1,0,1,1,1,anti,Frailty (Factor 3 - Multimorbidity),-1.0,weak
+ZFP36L1,1,22,20,17,17,0,14,1,pro,Frailty (Factor 3 - Multimorbidity),1.0,weak
+ZFP36L2,1,4,1,0,0,0,0,0,none,,,

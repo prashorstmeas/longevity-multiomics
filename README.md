@@ -305,6 +305,43 @@ The checks matter:
 - **Calls are possible for only 2 of 8 leads.** Most leads have no colocalising eQTL for their own gene, or only mixed-sign ones.
 - **Model leans versus human genetics.** Where the two can be compared, the model's direction lean was contradicted once (ZFPM2) and not supported once (HSD17B12 "uncertain"), which fits everything above about direction calls.
 
+#### Across all 100 convergent candidates (18/10/2026)
+
+**Setup.** The same method was run for every convergent candidate, plus a **calibration set** of the 1,139 genes with a GenAge pro/anti label. Script: [scripts/run_coloc_candidates.py](scripts/run_coloc_candidates.py); results: [results/coloc_candidates/](results/coloc_candidates/).
+
+**Evidence tiers.**
+- **Strong:** ≥ 10 signed colocalisations across ≥ 2 QTL projects, all from orientation-checked studies.
+- **Moderate:** ≥ 3 signed colocalisations across ≥ 2 projects.
+- **Weak:** the rest.
+
+**The orientation check excluded three studies.** Three parental-longevity "attained age" GWAS (GCST006696, GCST006697 Martingale residuals, GCST006701) were **contradicted by all 15 of their anchors**: they are coded so that higher means *earlier* death. They were dropped automatically; used naively, they would have inverted every call they touched.
+
+**Coverage is thin.**
+- **Candidates:** 71 of 100 have no QTL colocalisation for the gene at its own GWAS loci, 15 have only mixed-sign or unusable ones, and **14 get a direction**: 5 strong, 3 moderate, 6 weak.
+- **Calibration set:** only 15 of 1,139 labelled genes get a direction, and none reaches the strong tier.
+
+| Candidate (rank) | Colocalisation direction | Tier | Signed colocalisations (pro / anti) | Tissues, projects | Model lean (P(pro)) |
+|---|---|---|---|---|---|
+| HOXD3 (11) | pro | strong | 9 / 1 | 6, 3 | pro (0.59), agrees |
+| ZFPM2 (30) | anti | strong | 4 / 28 | 19, 5 | pro (0.84), **disagrees** |
+| RIMKLB (33) | pro | strong | 19 / 3 | 12, 9 | anti (0.11), **disagrees** |
+| MRAS (97) | anti | strong | 2 / 14 | 13, 8 | uncertain (0.41) |
+| SDCCAG8 (99) | anti | strong | 1 / 38 | 23, 14 | pro (0.59), **disagrees** |
+| ASPA (9) | anti | moderate (PhenoAge acceleration; orientation unverified) | 0 / 15 | 11, 2 | anti (0.17), agrees |
+| HSD17B12 (31) | pro | moderate | 5 / 1 | 6, 5 | uncertain (0.30) |
+| MRPS22 (64) | anti | moderate (facial wrinkles; orientation unverified) | 0 / 48 | 19, 5 | uncertain (0.26) |
+
+Weak calls, each from one or two colocalisations: FST, ASL, HIVEP3 and ADK anti; ITGAX and BAG5 pro. Other genes colocalising at each locus are listed in `locus_specificity_candidates.csv`. ZFPM2, MRAS and ASPA are the only gene-specific loci among the stronger calls.
+
+**Reading.**
+- **The method cannot be validated against GenAge.** On the 15 labelled genes with a call, colocalisation direction agrees with the GenAge label 7 times (Fisher OR 0.8, p = 1.0). Either human expression direction and model-organism knockdown direction capture different biology, or n is too small to tell.
+- **The model's leans and human genetics do not line up either.** Of the 4 strong calls where the model takes a side, the two agree once (HOXD3). Across all 14 calls, model P(pro) versus colocalisation direction gives AUROC 0.31 (95% CI 0.00–0.70).
+- **Neither source can serve as ground truth for direction.** They mostly disagree, and with n this small, that is all the comparison can show.
+
+**What this adds to the leads.**
+- **Strong, gene-specific human-genetic direction calls:** ZFPM2 (anti), MRAS (anti), RIMKLB (pro), HOXD3 (pro), SDCCAG8 (anti). These are the candidates where a perturbation experiment has a directional hypothesis grounded in human data.
+- **HSD17B12 (pro):** the only candidate where human colocalisation and model-organism knockdowns agree.
+
 ## Limitations
 
 - **Positive-unlabelled labels.** GenAge covers a small, biased sample of tested genes, so genuine longevity genes sit among the "negatives". Scores rank genes; they are not probabilities.
@@ -330,6 +367,7 @@ uv run python scripts/annotate_candidates.py
 uv run python -m lmo.figures
 uv run python scripts/run_audit.py      # GenAge curation audit (uses data/curation/)
 uv run python scripts/run_coloc.py      # eQTL colocalisation direction for the leads
+uv run python scripts/run_coloc_candidates.py   # ... for all 100 candidates + calibration
 uv run pytest
 ```
 
@@ -339,6 +377,7 @@ uv run pytest
 | `src/lmo/layers/` | One module per omics layer; `opentargets.py` fetches and caches L2G credible sets |
 | `src/lmo/integrate.py` | Feature matrix, label-free evidence score |
 | `src/lmo/coloc.py`, `scripts/run_coloc.py` | eQTL/pQTL colocalisation direction evidence with anchor-checked trait orientation |
+| `scripts/run_coloc_candidates.py` | Colocalisation direction across all 100 candidates plus a GenAge calibration set |
 | `scripts/direction_reweighting.py` | Class-reweighting experiment for the direction model |
 | `src/lmo/model.py` | Fold-safe CV, propagation, transfer tests |
 | `src/lmo/audit.py`, `scripts/run_audit.py` | GenAge label-curation audit against worm RNAi screens |

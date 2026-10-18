@@ -251,3 +251,50 @@ def locus_specificity(study_loci: list[str]) -> pd.DataFrame:
         genes.discard(None)
         rows.append({"study_locus": sl, "genes_with_strong_expr_coloc": ";".join(sorted(g for g in genes if g))})
     return pd.DataFrame(rows)
+
+
+# Foote et al. 2025 frailty factors come from one genomic-SEM model with a shared orientation.
+SIBLING_STUDIES = {"GCST90624046", "GCST90624047", "GCST90624048", "GCST90624049",
+                   "GCST90624050", "GCST90624051"}
+
+
+def orientation_table(studies: dict[str, dict], study_ids: list[str]) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Expected orientation per study plus its anchor check.
+
+    status: confirmed (>= 75% of anchors agree), contradicted (<= 25%), mixed,
+    inherited from sibling factors, unverified (definition only), or no rule (e.g. telomere
+    length, decline scores) - only 'contradicted' and 'no rule' studies are unusable.
+    """
+    alleles = exposure_alleles()
+    anchors = pd.DataFrame([r for sid in study_ids for r in
+                            anchor_orientation(sid, studies[sid]) + exposure_orientation(sid, studies[sid], alleles)])
+    if anchors.empty:
+        anchors = pd.DataFrame(columns=["study", "implied_orientation"])
+    rows = []
+    for sid in study_ids:
+        exp = expected_orientation(studies[sid]["traitFromSource"])
+        a = anchors[anchors["study"] == sid]
+        n = len(a)
+        agree = int((a["implied_orientation"] == exp).sum()) if exp is not None else 0
+        if exp is None:
+            status = "no rule"
+        elif n == 0:
+            sib = anchors[anchors["study"].isin(SIBLING_STUDIES)] if sid in SIBLING_STUDIES else anchors.iloc[0:0]
+            status = ("inherited from sibling factors"
+                      if len(sib) and (sib["implied_orientation"] == exp).mean() >= 0.8 else "unverified (definition only)")
+        else:
+            status = "confirmed" if agree / n >= 0.75 else "contradicted" if agree / n <= 0.25 else "mixed"
+        rows.append({"study": sid, "trait": studies[sid]["traitFromSource"], "expected_orientation": exp,
+                     "n_anchors": n, "n_agree": agree, "status": status})
+    return pd.DataFrame(rows), anchors
+
+
+def usable_orientation(tab: pd.DataFrame) -> dict[str, int]:
+    ok = tab[~tab["status"].isin(["contradicted", "no rule"])]
+    return dict(zip(ok["study"], ok["expected_orientation"].astype(int)))
+
+
+def studies_with_genes(studies: dict[str, dict], genes: set[str], min_l2g: float = 0.2) -> list[str]:
+    return sorted({sid for sid, st in studies.items() for cs in st["credible_sets"]
+                   for p in cs["l2GPredictions"]["rows"]
+                   if p["target"]["approvedSymbol"] in genes and p["score"] >= min_l2g})

@@ -1,0 +1,51 @@
+study,trait,expected_orientation,n_anchors,n_agree,status
+GCST001131,Longevity,1.0,0,0,unverified (definition only)
+GCST002403,Longevity (85 years and older),1.0,0,0,unverified (definition only)
+GCST002404,Longevity (90 years and older),1.0,0,0,unverified (definition only)
+GCST004983,Parental lifespan,1.0,2,2,confirmed
+GCST005287,Intrinsic epigenetic age acceleration,-1.0,0,0,unverified (definition only)
+GCST006696,Parental longevity (mother's attained age),1.0,3,0,contradicted
+GCST006697,"Parental longevity (combined parental attained age, Martingale residuals)",1.0,7,0,contradicted
+GCST006698,Parental longevity (both parents in top 10%),1.0,1,1,confirmed
+GCST006699,Parental longevity (mother's age at death),1.0,1,1,confirmed
+GCST006700,Parental longevity (father's age at death),1.0,1,1,confirmed
+GCST006701,Parental longevity (father's attained age),1.0,5,0,contradicted
+GCST006702,Parental longevity (combined parental age at death),1.0,1,1,confirmed
+GCST008366,Leukocyte telomere length,,0,0,no rule
+GCST008598,Longevity (age >90th survival percentile),1.0,1,1,confirmed
+GCST008599,Longevity (age >99th survival percentile),1.0,1,1,confirmed
+GCST008600,Longevity (age >90th survival percentile),1.0,1,1,confirmed
+GCST008601,Longevity (age >99th survival percentile),1.0,1,1,confirmed
+GCST009252,Skin aging measurement,-1.0,0,0,unverified (definition only)
+GCST009448,Longevity,1.0,1,1,confirmed
+GCST009449,Parental longevity (mother's age at death or mother's attained age),1.0,0,0,unverified (definition only)
+GCST009450,Parental longevity (father's age at death or father's attained age),1.0,0,0,unverified (definition only)
+GCST009604,Intrinsic epigenetic age acceleration,-1.0,0,0,unverified (definition only)
+GCST009856,Leukocyte telomere length,,0,0,no rule
+GCST009890,Parental lifespan,1.0,3,3,confirmed
+GCST011011,Youthful appearance (self-reported),1.0,2,1,mixed
+GCST011100,"Aging traits (healthspan, parental lifespan or longevity) (multivariate analysis)",1.0,0,0,unverified (definition only)
+GCST012210,Longevity,1.0,0,0,unverified (definition only)
+GCST012419,Longevity (100 years and older),1.0,1,1,confirmed
+GCST90014289,DNA methylation Hannum age acceleration,-1.0,0,0,unverified (definition only)
+GCST90014290,Intrinsic epigenetic age acceleration,-1.0,0,0,unverified (definition only)
+GCST90014292,DNA methylation PhenoAge acceleration,-1.0,0,0,unverified (definition only)
+GCST90014295,DNA methylation Hannum age acceleration,-1.0,0,0,unverified (definition only)
+GCST90014298,DNA methylation PhenoAge acceleration,-1.0,0,0,unverified (definition only)
+GCST90020053,Frailty index,-1.0,0,0,unverified (definition only)
+GCST90101889,Naive T-cell telomere length,,0,0,no rule
+GCST90103979,Telomere length,,0,0,no rule
+GCST90104396,Biological age (BioAge),-1.0,1,1,confirmed
+GCST90104404,Intrinsic epigenetic age acceleration,-1.0,0,0,unverified (definition only)
+GCST90278198,Leukocyte telomere length,,0,0,no rule
+GCST90435144,Telomere length (principal component 1),,5,0,no rule
+GCST90435145,Telomere length (principal component 2),,0,0,no rule
+GCST90551884,Lifespan,1.0,1,1,confirmed
+GCST90551885,Lifespan,1.0,1,1,confirmed
+GCST90551886,Lifespan,1.0,1,1,confirmed
+GCST90624046,Frailty (General Factor),-1.0,5,5,confirmed
+GCST90624049,Frailty (Factor 3 - Multimorbidity),-1.0,12,11,confirmed
+GCST90624050,Frailty (Factor 4 - Metabolic Problems),-1.0,19,17,confirmed
+GCST90624051,Frailty (Factor 5 - Poorer Cognition),-1.0,5,3,mixed
+GCST90707291,Hospital frailty risk score,-1.0,1,1,confirmed
+GCST90709782,Leukocyte telomere length,,1,0,no rule

@@ -1,0 +1,318 @@
+{
+  "calibration": {
+    "labelled_genes": 1139,
+    "with_any_qtl_coloc": 41,
+    "with_direction_call": 15,
+    "with_strong_call": 0,
+    "agreement_with_genage_strong_only": {
+      "n": 0,
+      "agree": 0,
+      "table_rows_coloc_cols_ref": {
+        "pro": {
+          "pro": 0,
+          "anti": 0
+        },
+        "anti": {
+          "pro": 0,
+          "anti": 0
+        }
+      },
+      "fisher_odds_ratio": NaN,
+      "fisher_p_two_sided": NaN
+    },
+    "calls": {
+      "anti": 9,
+      "pro": 6
+    },
+    "agreement_with_genage": {
+      "n": 15,
+      "agree": 7,
+      "table_rows_coloc_cols_ref": {
+        "pro": {
+          "pro": 3,
+          "anti": 5
+        },
+        "anti": {
+          "pro": 3,
+          "anti": 4
+        }
+      },
+      "fisher_odds_ratio": 0.8,
+      "fisher_p_two_sided": 1.0
+    },
+    "agreement_mouse_supported": {
+      "n": 3,
+      "agree": 1,
+      "table_rows_coloc_cols_ref": {
+        "pro": {
+          "pro": 1,
+          "anti": 2
+        },
+        "anti": {
+          "pro": 0,
+          "anti": 0
+        }
+      },
+      "fisher_odds_ratio": NaN,
+      "fisher_p_two_sided": 1.0
+    },
+    "auroc_net_coloc_vs_genage": {
+      "n": 19,
+      "n_pro": 11,
+      "auroc": 0.4772727272727273,
+      "ci95": [
+        0.21150568181818186,
+        0.7321726190476191
+      ]
+    },
+    "model_oof_p_pro_vs_coloc_call": {
+      "n": 15,
+      "n_pro": 6,
+      "auroc": 0.31481481481481477,
+      "ci95": [
+        0.0,
+        0.6800909090909091
+      ]
+    },
+    "orientation_status_counts": {
+      "confirmed": 20,
+      "unverified (definition only)": 17,
+      "no rule": 8,
+      "contradicted": 3,
+      "mixed": 2
+    }
+  },
+  "candidates": {
+    "n": 100,
+    "coloc_direction_counts": {
+      "no QTL colocalisation": 71,
+      "none": 13,
+      "anti": 9,
+      "pro": 5,
+      "mixed": 2
+    },
+    "agreement_with_model_lean": {
+      "n": 8,
+      "agree": 2,
+      "table_rows_coloc_cols_ref": {
+        "pro": {
+          "pro": 1,
+          "anti": 4
+        },
+        "anti": {
+          "pro": 2,
+          "anti": 1
+        }
+      },
+      "fisher_odds_ratio": 0.125,
+      "fisher_p_two_sided": 0.4642857142857143
+    },
+    "model_p_pro_vs_coloc_call": {
+      "n": 14,
+      "n_pro": 5,
+      "auroc": 0.3111111111111111,
+      "ci95": [
+        0.0,
+        0.7012499999999997
+      ]
+    },
+    "evidence_tier_counts": {
+      "weak": 6,
+      "strong": 5,
+      "moderate": 3
+    },
+    "agreement_with_model_lean_strong_only": {
+      "n": 4,
+      "agree": 1,
+      "table_rows_coloc_cols_ref": {
+        "pro": {
+          "pro": 1,
+          "anti": 2
+        },
+        "anti": {
+          "pro": 1,
+          "anti": 0
+        }
+      },
+      "fisher_odds_ratio": 0.0,
+      "fisher_p_two_sided": 1.0
+    },
+    "orientation_status_counts": {
+      "confirmed": 6,
+      "unverified (definition only)": 6,
+      "mixed": 2,
+      "no rule": 2,
+      "inherited from sibling factors": 1
+    },
+    "calls": [
+      {
+        "gene": "FST",
+        "rank": 2,
+        "coloc_direction": "anti",
+        "evidence_tier": "weak",
+        "n_pro": 0.0,
+        "n_anti": 2.0,
+        "tissues_signed": 1.0,
+        "projects_signed": 1.0,
+        "direction_lean": "pro-longevity",
+        "p_pro": 0.561
+      },
+      {
+        "gene": "ASL",
+        "rank": 7,
+        "coloc_direction": "anti",
+        "evidence_tier": "weak",
+        "n_pro": 0.0,
+        "n_anti": 1.0,
+        "tissues_signed": 1.0,
+        "projects_signed": 1.0,
+        "direction_lean": "uncertain",
+        "p_pro": 0.518
+      },
+      {
+        "gene": "ASPA",
+        "rank": 9,
+        "coloc_direction": "anti",
+        "evidence_tier": "moderate",
+        "n_pro": 0.0,
+        "n_anti": 15.0,
+        "tissues_signed": 11.0,
+        "projects_signed": 2.0,
+        "direction_lean": "anti-longevity",
+        "p_pro": 0.168
+      },
+      {
+        "gene": "HOXD3",
+        "rank": 11,
+        "coloc_direction": "pro",
+        "evidence_tier": "strong",
+        "n_pro": 9.0,
+        "n_anti": 1.0,
+        "tissues_signed": 6.0,
+        "projects_signed": 3.0,
+        "direction_lean": "pro-longevity",
+        "p_pro": 0.59
+      },
+      {
+        "gene": "HIVEP3",
+        "rank": 22,
+        "coloc_direction": "anti",
+        "evidence_tier": "weak",
+        "n_pro": 0.0,
+        "n_anti": 1.0,
+        "tissues_signed": 1.0,
+        "projects_signed": 1.0,
+        "direction_lean": "pro-longevity",
+        "p_pro": 0.838
+      },
+      {
+        "gene": "ADK",
+        "rank": 26,
+        "coloc_direction": "anti",
+        "evidence_tier": "weak",
+        "n_pro": 0.0,
+        "n_anti": 2.0,
+        "tissues_signed": 2.0,
+        "projects_signed": 2.0,
+        "direction_lean": "uncertain",
+        "p_pro": 0.303
+      },
+      {
+        "gene": "ZFPM2",
+        "rank": 30,
+        "coloc_direction": "anti",
+        "evidence_tier": "strong",
+        "n_pro": 4.0,
+        "n_anti": 28.0,
+        "tissues_signed": 19.0,
+        "projects_signed": 5.0,
+        "direction_lean": "pro-longevity",
+        "p_pro": 0.84
+      },
+      {
+        "gene": "HSD17B12",
+        "rank": 31,
+        "coloc_direction": "pro",
+        "evidence_tier": "moderate",
+        "n_pro": 5.0,
+        "n_anti": 1.0,
+        "tissues_signed": 6.0,
+        "projects_signed": 5.0,
+        "direction_lean": "uncertain",
+        "p_pro": 0.301
+      },
+      {
+        "gene": "RIMKLB",
+        "rank": 33,
+        "coloc_direction": "pro",
+        "evidence_tier": "strong",
+        "n_pro": 19.0,
+        "n_anti": 3.0,
+        "tissues_signed": 12.0,
+        "projects_signed": 9.0,
+        "direction_lean": "anti-longevity",
+        "p_pro": 0.11
+      },
+      {
+        "gene": "MRPS22",
+        "rank": 64,
+        "coloc_direction": "anti",
+        "evidence_tier": "moderate",
+        "n_pro": 0.0,
+        "n_anti": 48.0,
+        "tissues_signed": 19.0,
+        "projects_signed": 5.0,
+        "direction_lean": "uncertain",
+        "p_pro": 0.261
+      },
+      {
+        "gene": "ITGAX",
+        "rank": 67,
+        "coloc_direction": "pro",
+        "evidence_tier": "weak",
+        "n_pro": 1.0,
+        "n_anti": 0.0,
+        "tissues_signed": 1.0,
+        "projects_signed": 1.0,
+        "direction_lean": "uncertain",
+        "p_pro": 0.503
+      },
+      {
+        "gene": "BAG5",
+        "rank": 73,
+        "coloc_direction": "pro",
+        "evidence_tier": "weak",
+        "n_pro": 1.0,
+        "n_anti": 0.0,
+        "tissues_signed": 1.0,
+        "projects_signed": 1.0,
+        "direction_lean": "anti-longevity",
+        "p_pro": 0.191
+      },
+      {
+        "gene": "MRAS",
+        "rank": 97,
+        "coloc_direction": "anti",
+        "evidence_tier": "strong",
+        "n_pro": 2.0,
+        "n_anti": 14.0,
+        "tissues_signed": 13.0,
+        "projects_signed": 8.0,
+        "direction_lean": "uncertain",
+        "p_pro": 0.408
+      },
+      {
+        "gene": "SDCCAG8",
+        "rank": 99,
+        "coloc_direction": "anti",
+        "evidence_tier": "strong",
+        "n_pro": 1.0,
+        "n_anti": 38.0,
+        "tissues_signed": 23.0,
+        "projects_signed": 14.0,
+        "direction_lean": "pro-longevity",
+        "p_pro": 0.585
+      }
+    ]
+  }
+}

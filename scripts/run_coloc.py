@@ -20,40 +20,17 @@ from lmo import coloc
 from lmo.paths import RAW, RESULTS
 
 LEADS = ["RUNX2", "FIGN", "NCALD", "HIVEP3", "ZFPM2", "HSD17B12", "PLPP3", "NLGN1"]
-# Foote et al. 2025 frailty factors come from one genomic-SEM model with a shared orientation.
-SIBLING_STUDIES = {"GCST90624046", "GCST90624047", "GCST90624048", "GCST90624049",
-                   "GCST90624050", "GCST90624051"}
 
 
 def main() -> None:
     studies = {f.stem: json.loads(f.read_text()) for f in (RAW / "opentargets").glob("GCST*.json")}
-    lead_studies = sorted({sid for sid, st in studies.items() for cs in st["credible_sets"]
-                           for p in cs["l2GPredictions"]["rows"]
-                           if p["target"]["approvedSymbol"] in LEADS and p["score"] >= 0.2})
+    lead_studies = coloc.studies_with_genes(studies, set(LEADS))
 
     # 1. Orientation: expected from the trait definition, checked against anchor variants.
-    alleles = coloc.exposure_alleles()
-    anchors = pd.DataFrame([r for sid in lead_studies for r in
-                            coloc.anchor_orientation(sid, studies[sid])
-                            + coloc.exposure_orientation(sid, studies[sid], alleles)])
+    orient_tab, anchors = coloc.orientation_table(studies, lead_studies)
     anchors.to_csv(RESULTS / "coloc_orientation_anchors.csv", index=False)
-    rows = []
-    for sid in lead_studies:
-        exp = coloc.expected_orientation(studies[sid]["traitFromSource"])
-        a = anchors[anchors["study"] == sid] if len(anchors) else anchors
-        n, agree = len(a), int((a["implied_orientation"] == exp).sum()) if len(a) else 0
-        if n == 0:
-            sib = anchors[anchors["study"].isin(SIBLING_STUDIES)] if sid in SIBLING_STUDIES else pd.DataFrame()
-            status = ("inherited from sibling factors" if len(sib) and (sib["implied_orientation"] == exp).mean() >= 0.8
-                      else "unverified (definition only)")
-        else:
-            status = "confirmed" if agree / n >= 0.75 else "contradicted" if agree / n <= 0.25 else "mixed"
-        rows.append({"study": sid, "trait": studies[sid]["traitFromSource"], "expected_orientation": exp,
-                     "n_anchors": n, "n_agree": agree, "status": status})
-    orient_tab = pd.DataFrame(rows)
     orient_tab.to_csv(RESULTS / "coloc_orientation.csv", index=False)
-    usable = orient_tab[orient_tab["status"] != "contradicted"]
-    orientation = dict(zip(usable["study"], usable["expected_orientation"]))
+    orientation = coloc.usable_orientation(orient_tab)
 
     # 2. Lead colocalisations and direction calls.
     col = coloc.lead_colocalisations(LEADS, {s: studies[s] for s in lead_studies})
