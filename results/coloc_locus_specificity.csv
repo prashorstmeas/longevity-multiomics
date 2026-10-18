@@ -1,0 +1,9 @@
+gene,trait,study_locus,genes_with_strong_expr_coloc
+HSD17B12,Longevity,96ea20cc681fbe3c5115f3cbbc7ec2fa,ACCS;ENSG00000246250;HSD17B12
+RUNX2,Youthful appearance (self-reported),f2bcf3b0f8c0f7594e71b4560f992d82,RUNX2
+NLGN1,Frailty index,5c9f605af040b4937c2f86daa09e385f,NLGN1
+NLGN1,Frailty (Factor 1 - Limited Social Support),4284aea7b5ddae55f015f4e322e33b3e,NLGN1
+HSD17B12,Frailty (Factor 2 - Unhealthy Lifestyle),cdf80e4214cb88d1c0d58a5ece663aa0,ENSG00000246250;HSD17B12
+HIVEP3,Frailty (Factor 3 - Multimorbidity),6b35e4485db68b400b6a1dce4abb174d,HIVEP3;SLFNL1-AS1
+HSD17B12,Frailty (Factor 3 - Multimorbidity),5372c23fdbb96a519e67fa8917e901ec,ENSG00000246250;HSD17B12
+ZFPM2,Frailty (Factor 4 - Metabolic Problems),2517dbadb23efea4f6917ab633652aed,ZFPM2

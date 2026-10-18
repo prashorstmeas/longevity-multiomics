@@ -259,6 +259,52 @@ Script: [scripts/direction_reweighting.py](scripts/direction_reweighting.py); re
 
 **Decision.** Keep the unweighted model. The candidate `direction_lean` already uses a threshold relative to the label prior (±0.15), which achieves the same shift without pretending the classes are balanced in nature. Reweighted P(pro) for the leads is in `results/direction_reweighting/candidate_p_pro_by_variant.csv`. RUNX2, FIGN, HIVEP3 and ZFPM2 are pro under every variant. NLGN1 stays anti, contradicting its calorie-restriction literature. HSD17B12 and NCALD cross 0.5 only under balanced weighting.
 
+### eQTL colocalisation direction evidence for the leads (18/10/2026)
+
+**Method.** Direction from ageing omics and model organisms does not transfer (above), so I asked human genetics directly. At a lead's GWAS locus, Open Targets reports colocalising QTLs and `betaRatioSignAverage` = sign(β_GWAS / β_QTL): +1 means the trait-raising allele also raises the gene's expression. Combined with the trait's orientation (+1 if higher is better, e.g. longevity; −1 if worse, e.g. frailty), this gives a direction:
+- **Pro:** the allele that improves ageing *raises* expression.
+- **Anti:** the allele that improves ageing *lowers* expression.
+
+**Rules.**
+- Only eQTL, single-cell eQTL and pQTL colocalisations count, with H4 ≥ 0.8 and a non-zero sign. Splicing and transcript-usage QTLs don't say whether more of the product is better.
+- A lead gets a call when ≥ 80% of its usable colocalisations agree.
+
+Code: [src/lmo/coloc.py](src/lmo/coloc.py), [scripts/run_coloc.py](scripts/run_coloc.py); results: `results/coloc_*.csv`.
+
+**Checking trait orientation.** This is where a sign error would silently invert every call, so each GWAS study's coding was checked against anchor variants with a known harmful allele ([results/coloc_orientation.csv](results/coloc_orientation.csv)):
+- **Direct anchors:** APOE ε4 (rs429358, or its tag rs769449-A), APOE ε2 (rs7412), MC1R red-hair alleles (photo-ageing).
+- **Exposure anchors:** GWAS-Catalog alleles that raise BMI, lower education, or raise coronary artery disease or type 2 diabetes risk. The pleiotropic APOE region is excluded, because ε4 lowers BMI.
+
+The checks matter:
+- The "Longevity" GWAS of [Wright et al. 2019](https://pubmed.ncbi.nlm.nih.gov/31484785/) is a prospective Cox analysis, and a naive BMI anchor at APOE appeared to show it was coded "higher = death". The APOE ε4 tag (β = −0.058, p = 6e-74) confirms higher = longer life.
+- An initial disease-anchor parse misread log-odds betas as odds ratios below 1. Fixed: the "unit increase/decrease" text is used when present.
+
+| GWAS study | Coding (+1 = higher is better) | Anchor check |
+|---|---|---|
+| Longevity (Wright 2019) | +1 | confirmed (APOE ε4 tag) |
+| Frailty factors 2, 3, 4 (Foote 2025) | −1 | confirmed (1/1, 11/12, 17/19) |
+| Frailty factor 1 (Foote 2025) | −1 | no anchors; inherited from sibling factors in the same genomic-SEM model |
+| BioAge (Lin 2021) | −1 | confirmed (APOE ε2) |
+| Youthful appearance (Roberts 2020) | +1 | mixed: MC1R agrees, one diabetes anchor does not |
+| Frailty index (Atkins 2021) | −1 | **unverified** (definition only) |
+
+**Results** ([results/coloc_direction_summary.csv](results/coloc_direction_summary.csv)):
+
+| Lead | Usable colocalisations (pro / anti) | Tissues, eQTL projects | Other genes colocalising at the locus | Colocalisation direction | Model lean (P(pro)) |
+|---|---|---|---|---|---|
+| **ZFPM2** | 4 / 28 | 19, 5 | none | **anti** | pro (0.84) |
+| **HSD17B12** | 5 / 1 (3 loci: longevity, frailty factors 2 and 3) | 6, 5 | lncRNA ENSG00000246250; ACCS at the longevity locus | **pro** | uncertain (0.30) |
+| HIVEP3 | 0 / 1 (one T-cell single-cell eQTL) | 1, 1 | SLFNL1-AS1 | anti (weak) | pro (0.84) |
+| NLGN1 | 1 / 2 (testis, brain; frailty-index coding unverified) | 2, 2 | none | mixed | anti (0.02) |
+| RUNX2 | 5 strong colocalisations, all mixed-sign | — | none | none | pro (0.88) |
+| FIGN, NCALD, PLPP3 | no QTL colocalisation for the gene at its own locus | — | — | none | — |
+
+**Reading.**
+- **ZFPM2: a clean, gene-specific anti signal.** At the frailty factor 4 (metabolic problems) locus, the frailty-raising allele raises ZFPM2 expression across 19 tissues and 5 independent eQTL resources, and no other gene colocalises there. Human genetics therefore points to **lower ZFPM2 expression being beneficial**, which contradicts the model's pro lean.
+- **HSD17B12: three converging lines of pro evidence.** The colocalisations (5 of 6), the worm *stdh-1*/*stdh-2* RNAi lifespan results and the fly *spidey* knockdown all agree. The caveat is that a lncRNA (and, at the longevity locus, ACCS) colocalises too, so this assumes HSD17B12 is the causal gene, which L2G supports (0.45–0.81).
+- **Calls are possible for only 2 of 8 leads.** Most leads have no colocalising eQTL for their own gene, or only mixed-sign ones.
+- **Model leans versus human genetics.** Where the two can be compared, the model's direction lean was contradicted once (ZFPM2) and not supported once (HSD17B12 "uncertain"), which fits everything above about direction calls.
+
 ## Limitations
 
 - **Positive-unlabelled labels.** GenAge covers a small, biased sample of tested genes, so genuine longevity genes sit among the "negatives". Scores rank genes; they are not probabilities.
@@ -283,6 +329,7 @@ uv run python scripts/run_pipeline.py  # ~10 min on 32 cores (+5 min GTEx regres
 uv run python scripts/annotate_candidates.py
 uv run python -m lmo.figures
 uv run python scripts/run_audit.py      # GenAge curation audit (uses data/curation/)
+uv run python scripts/run_coloc.py      # eQTL colocalisation direction for the leads
 uv run pytest
 ```
 
@@ -291,6 +338,7 @@ uv run pytest
 | `src/lmo/labels.py` | GenAge → human orthologue labels; held-out validation sets |
 | `src/lmo/layers/` | One module per omics layer; `opentargets.py` fetches and caches L2G credible sets |
 | `src/lmo/integrate.py` | Feature matrix, label-free evidence score |
+| `src/lmo/coloc.py`, `scripts/run_coloc.py` | eQTL/pQTL colocalisation direction evidence with anchor-checked trait orientation |
 | `scripts/direction_reweighting.py` | Class-reweighting experiment for the direction model |
 | `src/lmo/model.py` | Fold-safe CV, propagation, transfer tests |
 | `src/lmo/audit.py`, `scripts/run_audit.py` | GenAge label-curation audit against worm RNAi screens |

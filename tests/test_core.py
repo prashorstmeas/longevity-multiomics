@@ -167,3 +167,17 @@ def test_model_factories_pass_class_weight():
     assert model.hgb().class_weight is None
     assert model.hgb(class_weight="balanced").class_weight == "balanced"
     assert model.logreg(class_weight="balanced")[-1].class_weight == "balanced"
+
+
+def test_coloc_direction_rule():
+    from lmo import coloc
+    col = pd.DataFrame({
+        "gene": ["G"] * 5, "gwas_study": ["longev", "frail", "frail", "frail", "frail"],
+        "qtl_type": ["eqtl", "eqtl", "eqtl", "sqtl", "eqtl"],
+        "h4": [0.9, 0.9, 0.9, 0.95, 0.5], "beta_ratio_sign": [1, 1, 0, 1, -1],
+    })
+    out = coloc.call_direction(col, {"longev": +1, "frail": -1})
+    # Longevity-raising allele raises G -> pro; frailty-raising allele raises G -> anti.
+    assert out["direction"].tolist()[:2] == ["pro", "anti"]
+    # Mixed sign, splicing QTL and weak H4 are not used for direction.
+    assert out["usable_for_direction"].tolist() == [True, True, False, False, False]

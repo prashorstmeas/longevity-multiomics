@@ -1,0 +1,9 @@
+gene,loci,colocs_all_qtl,colocs_strong_expr,colocs_signed,n_pro,n_anti,tissues_signed,projects_signed,coloc_direction,traits,other_genes_colocalising
+RUNX2,1.0,5.0,5.0,0.0,0.0,0.0,0.0,0.0,none,,
+FIGN,,,,,,,,,no QTL colocalisation,,
+NCALD,,,,,,,,,no QTL colocalisation,,
+HIVEP3,1.0,4.0,2.0,1.0,0.0,1.0,1.0,1.0,anti,Frailty (Factor 3 - Multimorbidity),SLFNL1-AS1
+ZFPM2,1.0,65.0,37.0,32.0,4.0,28.0,19.0,5.0,anti,Frailty (Factor 4 - Metabolic Problems),
+HSD17B12,3.0,106.0,14.0,6.0,5.0,1.0,6.0,5.0,pro,Frailty (Factor 2 - Unhealthy Lifestyle); Frailty (Factor 3 - Multimorbidity); Longevity,ACCS;ENSG00000246250
+PLPP3,,,,,,,,,no QTL colocalisation,,
+NLGN1,2.0,4.0,4.0,3.0,1.0,2.0,2.0,2.0,mixed,Frailty (Factor 1 - Limited Social Support); Frailty index,

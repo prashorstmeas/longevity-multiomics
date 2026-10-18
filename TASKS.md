@@ -62,7 +62,9 @@
 - [x] GenAge label-curation audit vs Murphy 2003, Hansen 2005, Curran 2007, Sinha 2014 (18/10/2026): 81% of significant 'RNAi shortens' genes missing vs 9% of 'extends'; 20 new human labels; hold-out AUROC 0.58, direction AUROC 0.32
 - [x] Retrain with audit-augmented labels (18/10/2026): no measurable change on like-for-like metrics; leads robust; HSD17B12 becomes labelled; baseline kept primary, augmented in results/augmented/
 - [x] Direction class reweighting (18/10/2026): AUROC unchanged everywhere; calibration shifts toward pro; no gain on mouse transfer or audit hold-out; unweighted kept
-- [ ] Direction needs new signal, not reweighting: e.g. mammal-specific evidence (mouse knockouts, human LoF/longevity GWAS effect direction via colocalised eQTLs)
+- [x] eQTL colocalisation direction for the leads (18/10/2026): ZFPM2 anti (28/32, 19 tissues, gene-specific locus); HSD17B12 pro (5/6, agrees with worm/fly); others none/mixed; trait orientation anchor-checked
+- [ ] Extend coloc direction to all 100 convergent candidates (and check concordance with model leans genome-wide)
+- [ ] Verify Atkins 2021 frailty-index orientation (no anchor found) and Roberts 2020 youthful-appearance coding from the papers
 - [ ] Extend audit to Hamilton 2005 / Lee 2003 if supplements become retrievable
 - [ ] Full-text read of the ELOVL2 retina paper (Chen 2020)
 - [ ] Systematic literature screen of the remaining robust candidates (could be one subagent per gene)
