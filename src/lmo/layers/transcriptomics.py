@@ -41,8 +41,8 @@ def _design() -> tuple[pd.DataFrame, dict[str, np.ndarray]]:
     s["SUBJID"] = s["SAMPID"].str.split("-").str[:2].str.join("-")
     p = pd.read_csv(RAW / "gtex" / "subject_phenotypes.txt", sep="\t")
     p["age"] = p["AGE"].str.split("-").str[0].astype(int) + 4.5
-    s = s.merge(p[["SUBJID", "SEX", "DTHHRDY", "age"]], on="SUBJID")
-    s["DTHHRDY"] = s["DTHHRDY"].fillna(-1).astype(int)
+    s = s.merge(p[["SUBJID", "SEX", "DTHHRDY", "age"]], on="SUBJID").dropna(subset=["DTHHRDY"])
+    s["DTHHRDY"] = s["DTHHRDY"].astype(int)
     tissues = s["SMTSD"].value_counts()
     tissues = tissues[tissues >= MIN_N].index
     designs = {}
@@ -52,7 +52,10 @@ def _design() -> tuple[pd.DataFrame, dict[str, np.ndarray]]:
                           "rin": st["SMRIN"].to_numpy(), "isch": st["SMTSISCH"].to_numpy()}, index=st["SAMPID"])
         if st["SEX"].nunique() > 1:
             X["sex"] = (st["SEX"].to_numpy() == 2).astype(float)
-        hardy = pd.get_dummies(st["DTHHRDY"].astype(str), prefix="hardy", drop_first=True).astype(float)
+        # Use the modal Hardy category as reference rather than lexicographically first.
+        ref_level = str(st["DTHHRDY"].value_counts().index[0])
+        hardy = pd.get_dummies(st["DTHHRDY"].astype(str), prefix="hardy", drop_first=False).astype(float)
+        hardy = hardy.drop(columns=[f"hardy_{ref_level}"], errors="ignore")
         hardy = hardy.loc[:, hardy.sum() >= 5]
         X = pd.concat([X, hardy.set_axis(X.index)], axis=1)
         designs[t] = X
@@ -79,9 +82,9 @@ def gtex_age_tstats() -> pd.DataFrame:
         age_j = list(names).index("age")
         Rinv = np.linalg.inv(R)  # (X'X)^-1 = Rinv Rinv'
         xtx_inv_age = float((Rinv @ Rinv.T)[age_j, age_j])
-        prepared[t] = dict(idx=np.array([col_index[c] for c in keep]) - 2,  # minus Name, Description
-                           Q=Q, Rinv=Rinv, age_j=age_j, xtx=xtx_inv_age,
-                           n=Xk.shape[0], df=Xk.shape[0] - Xk.shape[1])
+        prepared[t] = {"idx": np.array([col_index[c] for c in keep]) - 2,  # minus Name, Description
+                       "Q": Q, "Rinv": Rinv, "age_j": age_j, "xtx": xtx_inv_age,
+                       "n": Xk.shape[0], "df": Xk.shape[0] - Xk.shape[1]}
 
     out = []
     reader = pd.read_csv(path, sep="\t", skiprows=2, chunksize=CHUNK, dtype={"Name": str, "Description": str})
@@ -133,7 +136,7 @@ def palmer_signature() -> pd.DataFrame:
     for sheet, sign in (("TableS3-Over.All", 1), ("TableS7-Under.All", -1)):
         d = pd.read_excel(f, sheet_name=sheet, header=1)
         d["gene"] = map_entrez(d["Entrez"]).fillna(map_symbols(d["Gene"]))
-        d["palmer_age_signed"] = sign * -np.log10(d["QValue"].clip(lower=1e-10))
+        d["palmer_age_signed"] = sign * -np.log10(d["QValue"].clip(lower=1e-300))
         parts.append(d[["gene", "palmer_age_signed"]])
     d = pd.concat(parts, ignore_index=True).dropna(subset=["gene"])
     # A gene listed in both tables keeps the stronger signal.

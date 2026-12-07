@@ -225,13 +225,13 @@ def build_table1() -> list[dict]:
             notes.append("inf-1/F57B9.6 printed twice (two distinct RNAi clones, text: 46% and 28%)")
         if not locus:
             notes.append("no locus printed")
-        out.append(dict(
-            source_id=SOURCE_ID, table="Table 1", panel="", sequence_name=seq,
-            gene_name_as_printed=locus or desc, combined_rnai=0, murphy_class="",
-            strain_background=BG_T1, condition=CONDITION, rnai_mean=mean, rnai_se=se,
-            control_mean=T1_CONTROL_MEAN, pct_of_control=f"{pct:.1f}", p_value=pval,
-            p_is_upper_bound=upper, significant_p05=sig, effect=effect_of(sig, mean, T1_CONTROL_MEAN),
-            verbatim_row=" ".join(c for c in cells if c), notes="; ".join(notes)))
+        out.append({
+            "source_id": SOURCE_ID, "table": "Table 1", "panel": "", "sequence_name": seq,
+            "gene_name_as_printed": locus or desc, "combined_rnai": 0, "murphy_class": "",
+            "strain_background": BG_T1, "condition": CONDITION, "rnai_mean": mean, "rnai_se": se,
+            "control_mean": T1_CONTROL_MEAN, "pct_of_control": f"{pct:.1f}", "p_value": pval,
+            "p_is_upper_bound": upper, "significant_p05": sig, "effect": effect_of(sig, mean, T1_CONTROL_MEAN),
+            "verbatim_row": " ".join(c for c in cells if c), "notes": "; ".join(notes)})
         if not locus and desc:
             out[-1]["notes"] += "; gene_name_as_printed holds the Brief Description (no locus)"
     return out
@@ -253,10 +253,10 @@ def build_s2(t1_locus: dict[str, str]) -> list[dict]:
     title = rows[0][0].split("Sequence")[0].strip()
     if "daf-16(mgDf47);eri-1(mg366)" not in title:
         raise ValueError(f"unexpected Table S2 title: {title!r}")
-    header = [c for c in rows[0]]
+    header = list(rows[0])
     if header[-6:] != ["Mean", "Std. Err", "Med/ 25%", "Total/ Cens", "p-value", "% Extension"]:
         raise ValueError(f"unexpected Table S2 header: {header!r}")
-    body = [r for r in rows[1:]]
+    body = list(rows[1:])
     ctrl = [r for r in body if r[0] == "L4440"]
     if len(ctrl) != 1:
         raise ValueError("Table S2 vector control row (L4440) not found exactly once")
@@ -265,7 +265,7 @@ def build_s2(t1_locus: dict[str, str]) -> list[dict]:
     for cells in body:
         if len(cells) != 7:
             raise ValueError(f"Table S2 row has {len(cells)} cells: {cells!r}")
-        seq, mean, se, med, ncens, p, ext = cells
+        seq, mean, se, _med, _ncens, p, ext = cells
         if seq == "L4440":
             continue
         pval, upper, sig = parse_p(p)
@@ -286,13 +286,13 @@ def build_s2(t1_locus: dict[str, str]) -> list[dict]:
             notes.append(T1_FOOTNOTES["h"])
         if seq == "F42C5.8":
             notes.append(T1_FOOTNOTES["j"])
-        out.append(dict(
-            source_id=SOURCE_ID, table="Table S2", panel="", sequence_name=seq,
-            gene_name_as_printed=t1_locus[seq], combined_rnai=0, murphy_class="",
-            strain_background=BG_S2, condition=CONDITION, rnai_mean=mean, rnai_se=se,
-            control_mean=control_mean, pct_of_control=f"{pct:.1f}", p_value=pval,
-            p_is_upper_bound=upper, significant_p05=sig, effect=effect_of(sig, mean, control_mean),
-            verbatim_row=" ".join(c for c in cells if c), notes="; ".join(notes)))
+        out.append({
+            "source_id": SOURCE_ID, "table": "Table S2", "panel": "", "sequence_name": seq,
+            "gene_name_as_printed": t1_locus[seq], "combined_rnai": 0, "murphy_class": "",
+            "strain_background": BG_S2, "condition": CONDITION, "rnai_mean": mean, "rnai_se": se,
+            "control_mean": control_mean, "pct_of_control": f"{pct:.1f}", "p_value": pval,
+            "p_is_upper_bound": upper, "significant_p05": sig, "effect": effect_of(sig, mean, control_mean),
+            "verbatim_row": " ".join(c for c in cells if c), "notes": "; ".join(notes)})
     return out
 
 

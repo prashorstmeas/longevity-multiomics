@@ -1,7 +1,7 @@
 """GenAge label-curation audit against published C. elegans RNAi lifespan screens.
 
-Input: data/curation/worm_rnai_lifespan_screens.csv, one row per RNAi clone per
-trial/panel, transcribed from the supplementary tables of
+Input: data/curation/<source_id>.csv (one file per screen; schema in scripts/curation/SCHEMA.md),
+one row per RNAi clone per trial/panel, transcribed from the supplementary tables of
   Murphy et al. 2003 (Nature)        - DAF-16 targets, Table 2s
   Hansen et al. 2005 (PLoS Genet)    - genome-wide screen, Tables S1-S2
   Curran & Ruvkun 2007 (PLoS Genet)  - essential genes, Table 1 / Table S2
@@ -18,6 +18,8 @@ Direction convention (GenAge): RNAi shortens lifespan -> pro-longevity;
 RNAi extends lifespan -> anti-longevity.
 """
 
+from functools import lru_cache
+
 import numpy as np
 import pandas as pd
 from scipy import stats
@@ -31,6 +33,8 @@ CURATION = ROOT / "data" / "curation"  # one <source_id>.csv per screen; schema 
 SOURCES = ["murphy2003", "hansen2005", "curran2007", "sinha2014"]
 # Genes used as positive/negative controls in these screens; already in GenAge.
 CONTROLS = {"daf-2", "daf-16", "age-1", "eri-1", "vector", "l4440", "control"}
+# WormBase renames whose old GenAge symbol/discontinued Entrez ID is absent from NCBI Synonyms.
+WORM_RENAMED = {"dic-1": "ints-6"}
 
 
 def load_screens() -> pd.DataFrame:
@@ -50,54 +54,102 @@ def load_screens() -> pd.DataFrame:
     return rows
 
 
+@lru_cache(maxsize=1)
 def worm_gene_table() -> pd.DataFrame:
     g = pd.read_csv(RAW / "worm" / "Caenorhabditis_elegans.gene_info.gz", sep="\t",
                     usecols=["GeneID", "Symbol", "LocusTag", "Synonyms", "dbXrefs"], dtype=str)
     g["wbgene"] = g["dbXrefs"].str.extract(r"WormBase:(WBGene\d+)")
     g["seq"] = g["LocusTag"].str.replace("^CELE_", "", regex=True)
-    return g.dropna(subset=["wbgene"])
+    return g.dropna(subset=["wbgene"]).reset_index(drop=True)
 
 
 def _lookup(g: pd.DataFrame) -> dict[str, tuple[str, str]]:
-    """Lower-cased symbol / sequence name / synonym -> (wbgene, symbol); ambiguous keys dropped."""
-    keys: dict[str, set[tuple[str, str]]] = {}
+    """Lower-cased symbol / sequence name / synonym -> (wbgene, symbol); primary symbols win."""
+    primary: dict[str, set[tuple[str, str]]] = {}
+    synonyms: dict[str, set[tuple[str, str]]] = {}
     for wb, sym, seq, syn in g[["wbgene", "Symbol", "seq", "Synonyms"]].itertuples(index=False):
-        names = {sym, seq} | (set(syn.split("|")) if isinstance(syn, str) and syn != "-" else set())
-        for n in names:
+        for n in (sym, seq):
             if isinstance(n, str) and n and n != "-":
-                keys.setdefault(n.lower(), set()).add((wb, sym))
-    return {k: next(iter(v)) for k, v in keys.items() if len(v) == 1}
+                primary.setdefault(n.lower(), set()).add((wb, sym))
+        if isinstance(syn, str) and syn != "-":
+            for n in syn.split("|"):
+                if n and n != "-":
+                    synonyms.setdefault(n.lower(), set()).add((wb, sym))
+    out = {k: next(iter(v)) for k, v in synonyms.items() if len(v) == 1}
+    out.update({k: next(iter(v)) for k, v in primary.items() if len(v) == 1})
+    return out
+
+
+def resolve_worm_entry(symbol: str | float, entrez: str | float | None = None) -> tuple[str | float, str | float]:
+    """Resolve a C. elegans symbol/sequence name (with Entrez fallback) to (wbgene, current_symbol).
+
+    Symbol / sequence-name lookup runs before Entrez ID so stale/reassigned NCBI GeneIDs
+    (e.g. nuo-3, ZC132.3 in GenAge) cannot override an exact symbol match.
+    """
+    lk = _lookup_cached()
+    by_entrez = _entrez_lookup_cached()
+    if isinstance(symbol, str) and symbol.strip():
+        raw = symbol.strip().lower()
+        norm = raw.removeprefix("cele_")
+        norm = WORM_RENAMED.get(norm, norm)
+        cands = [norm]
+        if "." in norm and norm[-1].isalpha():
+            cands.append(norm[:-1])
+        first_tok = norm.split()[0]
+        if first_tok != norm:
+            cands.append(WORM_RENAMED.get(first_tok, first_tok))
+        for k in cands:
+            if k in lk:
+                return lk[k]
+    if entrez is not None and not pd.isna(entrez):
+        eid = str(entrez).strip().removesuffix(".0")
+        if eid in by_entrez:
+            return by_entrez[eid]
+    return (np.nan, np.nan)
+
+
+@lru_cache(maxsize=1)
+def _lookup_cached() -> dict[str, tuple[str, str]]:
+    return _lookup(worm_gene_table())
+
+
+@lru_cache(maxsize=1)
+def _entrez_lookup_cached() -> dict[str, tuple[str, str]]:
+    g = worm_gene_table()
+    return dict(zip(g["GeneID"], zip(g["wbgene"], g["Symbol"])))
 
 
 def resolve(rows: pd.DataFrame) -> pd.DataFrame:
-    """Attach WormBase gene IDs. Sequence names win; isoform suffixes (Y54G11A.5b) are trimmed."""
-    lk = _lookup(worm_gene_table())
+    """Attach WormBase gene IDs. Sequence names win; isoform suffixes and descriptions are handled."""
+    lk = _lookup_cached()
 
     def one(seq, name):
         for cand in (seq, name):
             if not isinstance(cand, str) or not cand.strip():
                 continue
-            c = cand.strip().lower()
-            # Isoform-specific clones (e.g. Y54G11A.5b) resolve to their gene.
-            for k in (c, c[:-1] if "." in c and c[-1].isalpha() else c):
+            c = cand.strip().lower().removeprefix("cele_")
+            c = WORM_RENAMED.get(c, c)
+            tries = [c]
+            if "." in c and c[-1].isalpha():
+                tries.append(c[:-1])
+            first_tok = c.split()[0]
+            if first_tok != c:
+                tries.append(WORM_RENAMED.get(first_tok, first_tok))
+            for k in tries:
                 if k in lk:
                     return lk[k]
         return (np.nan, np.nan)
 
     res = [one(s, n) for s, n in zip(rows["sequence_name"], rows["gene_name_as_printed"])]
-    rows = rows.assign(wbgene=[r[0] for r in res], worm_symbol=[r[1] for r in res])
-    return rows
+    return rows.assign(wbgene=[r[0] for r in res], worm_symbol=[r[1] for r in res])
 
 
 def genage_worm() -> pd.DataFrame:
     m = pd.read_csv(RAW / "hagr" / "genes_models_genes" / "genage_models.csv")
     m = m[m["organism"] == "Caenorhabditis elegans"]
-    g = worm_gene_table()
-    by_entrez = dict(zip(g["GeneID"], g["wbgene"]))
-    lk = _lookup(g)
-    wb = m["entrez gene id"].astype(str).str.replace(r"\.0$", "", regex=True).map(by_entrez)
-    wb = wb.fillna(m["symbol"].str.lower().map(lambda s: lk.get(s, (np.nan,))[0]))
-    return m.assign(wbgene=wb)[["wbgene", "symbol", "longevity influence", "lifespan effect"]]
+    res = [resolve_worm_entry(s, e) for s, e in zip(m["symbol"], m["entrez gene id"])]
+    return m.assign(wbgene=[r[0] for r in res], resolved_symbol=[r[1] for r in res])[
+        ["wbgene", "symbol", "resolved_symbol", "longevity influence", "lifespan effect"]]
 
 
 def worm_gene_summary(rows: pd.DataFrame) -> pd.DataFrame:
@@ -113,9 +165,14 @@ def worm_gene_summary(rows: pd.DataFrame) -> pd.DataFrame:
         n_tests=("source_id", "size"),
         sources=("source_id", lambda s: ",".join(sorted(set(s)))),
     )
+    sig_sources = sig.groupby("wbgene")["source_id"].agg(lambda s: ",".join(sorted(set(s))))
+    agg["sources"] = sig_sources.reindex(agg.index).fillna(agg["sources"])
     agg["n_sig_shorten"] = sig[sig["effect"] == "shorten"].groupby("wbgene").size()
     agg["n_sig_extend"] = sig[sig["effect"] == "extend"].groupby("wbgene").size()
     agg["min_p"] = rows.groupby("wbgene")["p_value"].min()
+    if "strain_background" in rows.columns:
+        is_mutant_bg = sig["strain_background"].fillna("").str.contains(r"daf-2|glp-1", case=False)
+        agg["wildtype_sig"] = (~is_mutant_bg).groupby(sig["wbgene"]).any().reindex(agg.index, fill_value=False)
     agg[["n_sig_shorten", "n_sig_extend"]] = agg[["n_sig_shorten", "n_sig_extend"]].fillna(0).astype(int)
     agg["audit_direction"] = np.select(
         [(agg["n_sig_shorten"] > 0) & (agg["n_sig_extend"] == 0),
@@ -171,7 +228,7 @@ def holdout_validation(hum: pd.DataFrame, scores: pd.DataFrame) -> dict:
         out["direction_n"] = len(d)
         out["direction_n_pro"] = int(yd.sum())
         out["direction_auroc_p_pro"] = roc_auc_score(yd, sd)
-        out["direction_auroc_ci95"] = bootstrap_auc(yd, sd, n=1000)
+        out["direction_auroc_ci95"] = bootstrap_auc(yd, sd, n=1000, stratified=True)
     return out
 
 

@@ -31,6 +31,11 @@ def main() -> None:
         "worm_genes_significant_by_direction": sig["audit_direction"].value_counts().to_dict(),
         "significant_in_genage": int(sig["in_genage"].sum()),
         "significant_missing_from_genage": int((~sig["in_genage"]).sum()),
+        "missing_by_direction": sig.loc[~sig["in_genage"], "audit_direction"].value_counts().to_dict(),
+        "missing_wildtype_vs_mutant_only": (
+            sig.loc[~sig["in_genage"], "wildtype_sig"].map({True: "wildtype_or_non_mutant", False: "mutant_only"}).value_counts().to_dict()
+            if "wildtype_sig" in sig.columns else {}
+        ),
         "missing_by_evidence": sig.loc[~sig["in_genage"], "evidence"].value_counts().to_dict(),
         "missing_by_source": sig.loc[~sig["in_genage"], "sources"].value_counts().to_dict(),
         "human_orthologues_of_missing": int(hum["human"].nunique()),

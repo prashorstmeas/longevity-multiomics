@@ -30,13 +30,13 @@ from sklearn.metrics import balanced_accuracy_score, brier_score_loss, roc_auc_s
 from lmo import integrate, model
 from lmo.evaluate import bootstrap_auc
 from lmo.layers.interactome import RWR, adjacency, communities
-from lmo.paths import PROC, RESULTS, ROOT
+from lmo.paths import PROC, RESULTS
 
-OUT = ROOT / "results" / "direction_reweighting"
+OUT = RESULTS / "direction_reweighting"
 PRIMARY = [c for cols in integrate.LAYERS.values() for c in cols]
 VARIANTS = {
-    "hgb": model.hgb,
-    "hgb_balanced": partial(model.hgb, class_weight="balanced"),
+    "hgb": model.hgb_regularised,
+    "hgb_balanced": partial(model.hgb_regularised, class_weight="balanced"),
     "logreg": model.logreg,
     "logreg_balanced": partial(model.logreg, class_weight="balanced"),
 }
@@ -49,19 +49,22 @@ def ece(y: np.ndarray, p: np.ndarray, bins: int = 10) -> float:
                      for b in range(bins) if (idx == b).any()))
 
 
-def metrics(y: pd.Series, p: pd.Series) -> dict:
-    y, p = y.to_numpy().astype(int), p.loc[y.index].to_numpy()
-    lo, hi = bootstrap_auc(y, p, n=500)
-    return {"n": len(y), "obs_pro": y.mean(), "auroc": roc_auc_score(y, p), "auroc_lo": lo, "auroc_hi": hi,
-            "bal_acc_0.5": balanced_accuracy_score(y, p >= 0.5), "pro_call_rate_0.5": (p >= 0.5).mean(),
-            "brier": brier_score_loss(y, p), "ece": ece(y, p), "mean_p_pro": p.mean()}
+def metrics(y: pd.Series, p: pd.Series, *, fold_auroc_mean: float | None = None,
+            groups: np.ndarray | None = None, stratified: bool = False) -> dict:
+    yv, pv = y.to_numpy().astype(int), p.loc[y.index].to_numpy()
+    lo, hi = bootstrap_auc(yv, pv, n=500, groups=groups, stratified=stratified)
+    out = {"n": len(yv), "obs_pro": yv.mean(), "auroc_pooled_oof": roc_auc_score(yv, pv),
+           "auroc_fold_mean": fold_auroc_mean, "auroc_lo": lo, "auroc_hi": hi,
+           "bal_acc_0.5": balanced_accuracy_score(yv, pv >= 0.5), "pro_call_rate_0.5": (pv >= 0.5).mean(),
+           "brier": brier_score_loss(yv, pv), "ece": ece(yv, pv), "mean_p_pro": pv.mean()}
+    return out
 
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     X = pd.read_parquet(PROC / "feature_matrix.parquet")[PRIMARY]
     lab = pd.read_parquet(RESULTS / "labels.parquet")
-    aug = pd.read_parquet(ROOT / "results" / "augmented" / "labels.parquet")
+    aug = pd.read_parquet(RESULTS / "augmented" / "labels.parquet")
     dir_genes = lab.index[lab["direction"].isin(["pro", "anti"])]
     yB = (lab.loc[dir_genes, "direction"] == "pro").astype(int)
     seedB = {"rwr_pro": yB.astype(bool), "rwr_anti": ~yB.astype(bool)}
@@ -76,14 +79,19 @@ def main() -> None:
     for name, fn in VARIANTS.items():
         print("variant", name, flush=True)
         cv = model.run_cv(X, yB, rwr, seedB, model_fn=fn)
-        rows.append({"variant": name, "setting": "cv_gene", **metrics(yB, cv.oof)})
+        rows.append({"variant": name, "setting": "cv_gene",
+                     **metrics(yB, cv.oof, fold_auroc_mean=float(cv.folds["auroc"].mean()))})
         cvc = model.run_cv(X, yB, rwr, seedB, model_fn=fn, cv_groups=comm)
-        rows.append({"variant": name, "setting": "cv_community", **metrics(yB, cvc.oof)})
+        rows.append({"variant": name, "setting": "cv_community",
+                     **metrics(yB, cvc.oof, fold_auroc_mean=float(cvc.folds["auroc"].mean()),
+                               groups=comm.loc[dir_genes].to_numpy())})
         pm = model.fit_predict(X, yB, dir_genes.difference(mouse), mouse, rwr, seedB, model_fn=fn)
         rows.append({"variant": name, "setting": "transfer_mouse", **metrics(yB.loc[mouse], pm)})
-        full = model.fit_predict(X, yB, dir_genes, audit.union(cand), rwr, seedB, model_fn=fn)
-        rows.append({"variant": name, "setting": "audit_holdout", **metrics(y_audit, full)})
-        calls[name] = full.loc[cand]
+        # Score audit hold-out and candidates with cv.outside (identical estimator to run_pipeline.py
+        # and audit.py), avoiding the single-refit discrepancy.
+        rows.append({"variant": name, "setting": "audit_holdout",
+                     **metrics(y_audit, cv.outside, stratified=True)})
+        calls[name] = cv.outside.loc[cand]
 
     res = pd.DataFrame(rows)
     res.to_csv(OUT / "direction_reweighting_metrics.csv", index=False)

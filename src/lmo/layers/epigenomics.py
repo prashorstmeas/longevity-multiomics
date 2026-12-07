@@ -19,6 +19,7 @@ age-differentially-methylated regions. Gene features: number of significant CpGs
 number of studies, and the fraction hypermethylated with age.
 """
 
+import numpy as np
 import pandas as pd
 
 from ..genes import map_symbols, universe
@@ -52,25 +53,33 @@ def clock_cpgs(name: str) -> set[str]:
 
 EWAS_P = 1e-7
 EWAS_EXCLUDE = r"Mulder|age_4_vs_age_0|fetal"
+EWAS_CHILD_AGE = r"Children|Infants|Newborns|Fetal|Prenatal"
 
 
 def ewas_age_studies() -> pd.DataFrame:
     s = pd.read_csv(RAW / "ewas" / "ewascatalog-studies.txt.gz", sep="\t", dtype=str)
     is_age = s["trait"].str.fullmatch(r"(?i)(chronological )?age") | s["efo"].fillna("").str.fullmatch("EFO_0000246")
-    return s[is_age & ~s["study_id"].str.contains(EWAS_EXCLUDE, case=False)]
+    is_child = s["study_id"].str.contains(EWAS_EXCLUDE, case=False, na=False) | s["age"].fillna("").str.contains(
+        EWAS_CHILD_AGE, case=False
+    )
+    return s[is_age & ~is_child]
 
 
 def ewas_age(a: pd.DataFrame) -> pd.DataFrame:
     ids = set(ewas_age_studies()["study_id"])
     parts = []
     for chunk in pd.read_csv(RAW / "ewas" / "ewascatalog-results.txt.gz", sep="\t", chunksize=1_000_000,
-                             usecols=[0, 1, 3, 5], names=["cpg", "beta", "p", "study_id"], header=0):
+                             usecols=[0, 1, 3, 5], names=["cpg", "beta", "p", "study_id"], header=0,
+                             low_memory=False):
         chunk = chunk[chunk["study_id"].isin(ids)]
         chunk = chunk[pd.to_numeric(chunk["p"], errors="coerce") < EWAS_P]
         parts.append(chunk)
     r = pd.concat(parts)
     r = r.merge(a, left_on="cpg", right_on="probeID")
-    r["hyper"] = pd.to_numeric(r["beta"], errors="coerce") > 0
+    beta = pd.to_numeric(r["beta"], errors="coerce")
+    # Preserve NaN when beta is missing ("-" in Reynolds et al. monocytes/T cells) rather than
+    # coercing NaN > 0 to False (hypomethylated).
+    r["hyper"] = np.where(beta.isna(), np.nan, (beta > 0).astype(float))
     g = r.groupby("gene")
     per_cpg = r.drop_duplicates(["gene", "cpg"])
     return pd.DataFrame({

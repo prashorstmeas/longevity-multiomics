@@ -5,10 +5,10 @@ import json
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import pandas as pd  # noqa: E402
+import matplotlib.pyplot as plt
+import pandas as pd
 
-from .paths import FIGURES, RESULTS  # noqa: E402
+from .paths import FIGURES, RESULTS
 
 BLUE, ORANGE, AQUA = "#2a78d6", "#eb6834", "#1baf7a"
 INK, INK2, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#8a8984", "#e6e5e0", "#fcfcfb"
@@ -24,7 +24,7 @@ plt.rcParams.update({
 
 def _save(fig, name):
     fig.tight_layout()
-    fig.savefig(FIGURES / name, dpi=160)
+    fig.savefig(FIGURES / name, dpi=160, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -35,7 +35,7 @@ def fig_species_gradient():
     y = range(len(d))
     ax.hlines(y, d["ci_lo"], d["ci_hi"], color=BLUE, lw=2)
     ax.plot(d["auroc"], y, "o", color=BLUE, ms=8, mec=SURFACE, mew=2)
-    for i, (sp, r) in enumerate(d.iterrows()):
+    for i, (_sp, r) in enumerate(d.iterrows()):
         ax.text(r["ci_hi"] + 0.005, i, f"{r['auroc']:.3f}  (n={r['n_pos']})", va="center", color=INK2, fontsize=9)
     ax.axvline(0.5, color=MUTED, lw=1, ls="--")
     ax.set_yticks(list(y), d.index)
@@ -47,16 +47,21 @@ def fig_species_gradient():
 
 
 def fig_cv_performance():
-    m = json.load(open(RESULTS / "metrics.json"))
+    m = json.loads((RESULTS / "metrics.json").read_text())
     rows = [
-        ("Task A: full model", m["task_a_hgb"], m["task_a_hgb_community_cv"]),
-        ("Task A: omics only (no network)", None, m["task_a_omics_only_community_cv"]),
-        ("Task A: network only", m["task_a_network_only"], None),
-        ("Task B: direction", m["task_b_hgb"], m["task_b_hgb_community_cv"]),
+        ("Task A: full model", m["task_a_hgb"], m.get("task_a_hgb_paralogue_cv"), m["task_a_hgb_community_cv"]),
+        ("Task A: omics only (no network)", m.get("task_a_omics_only_gene_cv"), None, m["task_a_omics_only_community_cv"]),
+        ("Task A: network only", m["task_a_network_only"], None, None),
+        ("Task B: direction (reg. HGB)", m["task_b_hgb"], m.get("task_b_hgb_paralogue_cv"), m["task_b_hgb_community_cv"]),
+        ("Task B: direction (LogReg)", m["task_b_logreg"], None, m.get("task_b_logreg_community_cv")),
     ]
-    fig, ax = plt.subplots(figsize=(6.5, 3.2))
-    for i, (name, rnd, com) in enumerate(rows):
-        for res, col, off, lab in ((rnd, BLUE, -0.12, "gene-level CV"), (com, ORANGE, 0.12, "community-held-out CV")):
+    fig, ax = plt.subplots(figsize=(6.8, 3.8))
+    for i, (_name, rnd, para, com) in enumerate(rows):
+        for res, col, off, lab in (
+            (rnd, BLUE, -0.18, "gene-level CV"),
+            (para, AQUA, 0.0, "paralogue-held-out CV"),
+            (com, ORANGE, 0.18, "community-held-out CV"),
+        ):
             if res is None:
                 continue
             ax.errorbar(res["auroc_mean"], i + off, xerr=res["auroc_sd"], fmt="o", color=col, ms=7,
@@ -69,7 +74,7 @@ def fig_cv_performance():
     h, lab = ax.get_legend_handles_labels()
     uniq = dict(zip(lab, h))
     ax.legend(uniq.values(), uniq.keys(), frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.22),
-              ncol=2, fontsize=8)
+              ncol=3, fontsize=8)
     ax.grid(axis="y", visible=False)
     _save(fig, "fig2_cv_performance.png")
 
@@ -92,26 +97,31 @@ def fig_importance():
 def fig_direction_transfer():
     d = pd.read_csv(RESULTS / "direction_transfer_to_mouse.csv")
     d = d[d["network_features"]].reset_index(drop=True)
-    fig, ax = plt.subplots(figsize=(6.2, 3.2))
+    m = json.loads((RESULTS / "metrics.json").read_text())
+    n_mouse = m["transfer_invertebrate_to_mouse"]["task_b_n"]
+    fig, ax = plt.subplots(figsize=(6.4, 3.3))
     y = range(len(d))
     ax.hlines(y, d["ci_lo"], d["ci_hi"], color=AQUA, lw=2)
     ax.plot(d["mouse_auroc"], y, "o", color=AQUA, ms=8, mec=SURFACE, mew=2)
+    for i, r in d.iterrows():
+        ax.text(r["ci_hi"] + 0.012, i, f"{r['mouse_auroc']:.3f}", va="center", color=INK2, fontsize=9,
+                bbox={"facecolor": SURFACE, "edgecolor": "none", "pad": 1.2})
     ax.axvline(0.5, color=MUTED, lw=1, ls="--")
+    ax.set_xlim(min(0.3, d["ci_lo"].min() - 0.03), max(0.75, d["ci_hi"].max() + 0.09))
     ax.set_yticks(list(y), [f"{s} (n={n})" for s, n in zip(d["source"], d["n_train"])])
-    ax.set_xlabel("AUROC (95% bootstrap CI): pro vs anti\nin held-out mouse-supported genes")
+    ax.set_xlabel(f"AUROC (95% bootstrap CI): pro vs anti\nin held-out mouse-supported genes (n={n_mouse})")
     ax.set_title("Direction transfer to mouse")
     ax.grid(axis="y", visible=False)
     _save(fig, "fig4_direction_transfer.png")
 
 
-# Leads discussed in the README; labels are placed in the figure only if they are in the top N.
-LEADS = ["RUNX2", "FIGN", "NCALD", "HIVEP3", "ZFPM2", "HSD17B12", "PLPP3"]
-
-
 def fig_convergence(n_top: int = 40):
     s = pd.read_parquet(RESULTS / "gene_scores.parquet")
     top = pd.read_csv(RESULTS / "novel_candidates_convergent_top100.csv", index_col=0)
-    clip = lambda v: v.clip(2e-4, 1 - 2e-4)  # noqa: E731
+
+    def clip(v: pd.Series) -> pd.Series:
+        return v.clip(2e-4, 1 - 2e-4)
+
     s = s.assign(x=clip(s["pct_longevity"]), y=clip(s["pct_human_evidence"]))
     unl, lab = s[s["label_any"] == 0], s[s["label_any"] == 1]
     fig, ax = plt.subplots(figsize=(6.4, 6.0))
@@ -120,8 +130,12 @@ def fig_convergence(n_top: int = 40):
     t = s.loc[top.index[:n_top]]
     ax.scatter(t["x"], t["y"], s=36, color=ORANGE, ec=SURFACE, lw=1.5,
                label=f"top {n_top} convergent novel candidates", zorder=3)
-    # Label the README leads with a leader line, spreading labels down the right margin.
-    leads = [g for g in LEADS if g in t.index]
+    # Label top robust unambiguous candidates down the right margin.
+    amb = top.get("pubmed_symbol_ambiguous", pd.Series(False, index=top.index)).fillna(False)
+    cand_top = top.iloc[:n_top]
+    leads = list(cand_top.loc[~amb.loc[cand_top.index] & (cand_top["robust_loo_top100"] == 4)].index[:8])
+    if len(leads) < 6:
+        leads = list(cand_top.loc[~amb.loc[cand_top.index]].index[:8])
     leads = sorted(leads, key=lambda g: -t.at[g, "y"])
     for i, g in enumerate(leads):
         ax.annotate(g, (t.at[g, "x"], t.at[g, "y"]), xycoords="data",
@@ -137,8 +151,8 @@ def fig_convergence(n_top: int = 40):
         axis.set_major_locator(matplotlib.ticker.FixedLocator(ticks))
         axis.set_major_formatter(matplotlib.ticker.FixedFormatter(names))
         axis.set_minor_locator(matplotlib.ticker.NullLocator())
-    ax.set_xlabel("Conserved-mechanism prior (percentile of model score, logit scale)")
-    ax.set_ylabel("Human ageing multi-omics evidence (percentile, logit scale)")
+    ax.set_xlabel("Conserved-mechanism prior (percentile of model score, logit scale; zoomed >30th)")
+    ax.set_ylabel("Human ageing multi-omics evidence (percentile, logit scale; zoomed >30th)")
     ax.set_title("Convergent evidence for novel longevity genes")
     ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=2, fontsize=8, markerscale=2)
     _save(fig, "fig5_convergence.png")

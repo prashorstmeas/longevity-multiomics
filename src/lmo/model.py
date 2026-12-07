@@ -36,11 +36,17 @@ from .layers.interactome import RWR
 SEED = 20261010
 
 
-def hgb(class_weight: str | dict | None = None) -> HistGradientBoostingClassifier:
-    return HistGradientBoostingClassifier(learning_rate=0.05, max_iter=300, max_leaf_nodes=15,
-                                          min_samples_leaf=40, l2_regularization=1.0,
+def hgb(class_weight: str | dict | None = None, *, max_iter: int = 300, max_leaf_nodes: int = 15,
+        l2_regularization: float = 1.0) -> HistGradientBoostingClassifier:
+    return HistGradientBoostingClassifier(learning_rate=0.05, max_iter=max_iter, max_leaf_nodes=max_leaf_nodes,
+                                          min_samples_leaf=40, l2_regularization=l2_regularization,
                                           early_stopping=False, random_state=SEED,
                                           class_weight=class_weight)
+
+
+def hgb_regularised(class_weight: str | dict | None = None) -> HistGradientBoostingClassifier:
+    """Shallower, heavier-regularised HGB for small-sample tasks (Task B, n ~ 1,200)."""
+    return hgb(class_weight=class_weight, max_iter=150, max_leaf_nodes=7, l2_regularization=5.0)
 
 
 def logreg(class_weight: str | dict | None = None):
@@ -107,9 +113,9 @@ def run_cv(X: pd.DataFrame, y: pd.Series, rwr: RWR | None, seed_groups: dict[str
         splits = RepeatedStratifiedKFold(n_splits=n_splits, n_repeats=n_repeats,
                                          random_state=SEED).split(universe, y)
     else:
-        g = cv_groups.loc[universe].to_numpy()
+        cv_g = cv_groups.loc[universe].to_numpy()
         splits = (sp for r in range(n_repeats) for sp in
-                  StratifiedGroupKFold(n_splits, shuffle=True, random_state=SEED + r).split(universe, y, g))
+                  StratifiedGroupKFold(n_splits, shuffle=True, random_state=SEED + r).split(universe, y, cv_g))
     oof = pd.DataFrame(index=universe, columns=range(n_repeats), dtype=float)
     out_scores, rows, imp_rows = [], [], []
     rng = np.random.default_rng(SEED)
@@ -134,7 +140,7 @@ def run_cv(X: pd.DataFrame, y: pd.Series, rwr: RWR | None, seed_groups: dict[str
             cols_by_group = dict(groups)
             if rwr is not None and seed_groups:
                 cols_by_group["interactome"] = cols_by_group.get("interactome", []) + list(seed_groups)
-            for g, cols in cols_by_group.items():
+            for layer_name, cols in cols_by_group.items():
                 cols = [c for c in cols if c in Xf.columns]
                 drops = []
                 for _ in range(3):
@@ -142,7 +148,7 @@ def run_cv(X: pd.DataFrame, y: pd.Series, rwr: RWR | None, seed_groups: dict[str
                     perm = rng.permutation(len(Xp))
                     Xp[cols] = Xp[cols].to_numpy()[perm]
                     drops.append(base_auc - roc_auc_score(yt, m.predict_proba(Xp)[:, 1]))
-                imp_rows.append({"fold": f, "layer": g, "auroc_drop": float(np.mean(drops))})
+                imp_rows.append({"fold": f, "layer": layer_name, "auroc_drop": float(np.mean(drops))})
     outside_mean = pd.concat(out_scores, axis=1).mean(axis=1) if out_scores else pd.Series(dtype=float)
     return CVResult(oof=oof.mean(axis=1), outside=outside_mean, folds=pd.DataFrame(rows),
                     importance=pd.DataFrame(imp_rows))

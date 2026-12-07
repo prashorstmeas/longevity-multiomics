@@ -6,10 +6,13 @@ Counts are a rough novelty proxy: short or ambiguous symbols can inflate them.
 """
 
 import json
+import os
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
+import numpy as np
 import pandas as pd
 
 from .paths import PROC
@@ -24,12 +27,17 @@ COLS = ["pubmed_gene", "pubmed_gene_ageing", "pubmed_gene_context", "pubmed_gene
 
 
 def _count(query: str) -> int:
-    q = urllib.parse.urlencode({"db": "pubmed", "term": query, "rettype": "count", "retmode": "json"})
+    params = {"db": "pubmed", "term": query, "rettype": "count", "retmode": "json",
+              "tool": "longevity-multiomics"}
+    api_key = os.environ.get("NCBI_API_KEY")
+    if api_key:
+        params["api_key"] = api_key
+    q = urllib.parse.urlencode(params)
     for attempt in range(4):
         try:
             with urllib.request.urlopen(f"{URL}?{q}", timeout=30) as r:
                 return int(json.load(r)["esearchresult"]["count"])
-        except Exception:
+        except (urllib.error.URLError, TimeoutError, ValueError, KeyError, json.JSONDecodeError):
             time.sleep(2 ** attempt)
     return -1
 
@@ -54,5 +62,8 @@ def pubmed_counts(genes: list[str]) -> pd.DataFrame:
     if rows:
         new_df = pd.DataFrame.from_dict(rows, orient="index")
         cache = pd.concat([cache.drop(index=new_df.index, errors="ignore"), new_df])
-        cache[(cache[COLS] >= 0).all(axis=1)].to_csv(cache_f)
-    return cache.reindex(genes)
+        cache = cache[(cache[COLS] >= 0).all(axis=1)]
+        cache.to_csv(cache_f)
+    out = cache.reindex(genes)
+    # Never leak -1 error sentinels into downstream tables; failed lookups return NaN.
+    return out.where(out >= 0, np.nan)

@@ -23,16 +23,17 @@ KEYS = ["task_a_hgb", "task_a_hgb_community_cv", "task_b_hgb", "task_b_hgb_commu
         "task_b_logreg", "transfer_invertebrate_to_mouse", "label_free_score"]
 
 
-def _auc(y, s):
+def _auc(y, s, stratified: bool = False):
     y, s = np.asarray(y), np.asarray(s)
     if len(set(y)) < 2:
         return None
-    lo, hi = bootstrap_auc(y, s, n=1000)
-    return {"auroc": roc_auc_score(y, s), "ci95": [lo, hi], "n": int(len(y)), "n_pro": int(y.sum())}
+    lo, hi = bootstrap_auc(y, s, n=1000, stratified=stratified)
+    return {"auroc": roc_auc_score(y, s), "ci95": [lo, hi], "n": len(y), "n_pro": int(y.sum())}
 
 
 def main() -> None:
-    mb, ma = (json.load(open(d / "metrics.json")) for d in (BASE, AUG))
+    mb = json.loads((BASE / "metrics.json").read_text())
+    ma = json.loads((AUG / "metrics.json").read_text())
     out = {"labels": {"baseline": mb["labels"], "augmented": ma["labels"]},
            "metrics": {k: {"baseline": mb.get(k), "augmented": ma.get(k)} for k in KEYS}}
 
@@ -52,8 +53,8 @@ def main() -> None:
     # 2. Audit-only genes: zero-shot in baseline vs out-of-fold in augmented.
     aud = la.index[(la["label_source"] == "audit") & la["direction"].isin(["pro", "anti"])]
     ya = (la.loc[aud, "direction"] == "pro").astype(int)
-    out["direction_audit_genes"] = {"baseline_zero_shot": _auc(ya, sb.loc[aud, "p_pro"]),
-                                    "augmented_out_of_fold": _auc(ya, sa.loc[aud, "p_pro"])}
+    out["direction_audit_genes"] = {"baseline_zero_shot": _auc(ya, sb.loc[aud, "p_pro"], stratified=True),
+                                    "augmented_out_of_fold": _auc(ya, sa.loc[aud, "p_pro"], stratified=True)}
 
     # 3. Genes whose label changed (existing labels that gained audit votes).
     changed = la.index[(lb["direction"].fillna("none") != la["direction"].fillna("none"))

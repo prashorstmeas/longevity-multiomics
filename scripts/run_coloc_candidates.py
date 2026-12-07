@@ -30,7 +30,7 @@ OUT = RESULTS / "coloc_candidates"
 
 def run(genes: set[str], studies: dict[str, dict]) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     sids = coloc.studies_with_genes(studies, genes)
-    tab, anchors = coloc.orientation_table(studies, sids)
+    tab, _anchors = coloc.orientation_table(studies, sids)
     col = coloc.lead_colocalisations(sorted(genes), {s: studies[s] for s in sids})
     if col.empty:
         return tab, col, pd.DataFrame()
@@ -43,7 +43,7 @@ def run(genes: set[str], studies: dict[str, dict]) -> tuple[pd.DataFrame, pd.Dat
 
 
 def tier(summ: pd.DataFrame, col: pd.DataFrame) -> pd.Series:
-    """strong: >= 10 signed colocalisations in >= 2 QTL projects, all from orientation-checked
+    """strong: >= 10 signed gene-level colocs in >= 2 QTL projects, all from orientation-checked
     studies (confirmed or inherited); moderate: >= 3 signed in >= 2 projects; else weak."""
     u = col[col["usable_for_direction"]]
     checked = u.groupby("gene")["orientation_status"].agg(
@@ -57,14 +57,21 @@ def tier(summ: pd.DataFrame, col: pd.DataFrame) -> pd.Series:
     return t
 
 
+def _finite_or_none(val: float) -> float | None:
+    v = float(val)
+    return v if np.isfinite(v) else None
+
+
 def agreement(called: pd.Series, reference: pd.Series) -> dict:
     """called/reference: 'pro'/'anti' Series on the same genes."""
     both = called.index.intersection(reference.index)
     c, r = called.loc[both], reference.loc[both]
     t = pd.crosstab(c, r).reindex(index=["pro", "anti"], columns=["pro", "anti"], fill_value=0)
     odds, p = stats.fisher_exact(t.to_numpy()) if len(both) else (np.nan, np.nan)
-    return {"n": int(len(both)), "agree": int((c == r).sum()), "table_rows_coloc_cols_ref": t.to_dict(),
-            "fisher_odds_ratio": float(odds), "fisher_p_two_sided": float(p)}
+    # orient="index" puts rows (coloc) as outer keys and cols (ref) as inner keys.
+    return {"n": len(both), "agree": int((c == r).sum()),
+            "table_rows_coloc_cols_ref": t.to_dict(orient="index"),
+            "fisher_odds_ratio": _finite_or_none(odds), "fisher_p_two_sided": _finite_or_none(p)}
 
 
 def auc(y01: pd.Series, score: pd.Series) -> dict | None:
@@ -72,8 +79,8 @@ def auc(y01: pd.Series, score: pd.Series) -> dict | None:
     y, s = y01.loc[both].to_numpy(), score.loc[both].to_numpy()
     if len(set(y)) < 2:
         return None
-    lo, hi = bootstrap_auc(y, s, n=1000)
-    return {"n": int(len(y)), "n_pro": int(y.sum()), "auroc": roc_auc_score(y, s), "ci95": [lo, hi]}
+    lo, hi = bootstrap_auc(y, s, n=1000, stratified=True)
+    return {"n": len(y), "n_pro": int(y.sum()), "auroc": roc_auc_score(y, s), "ci95": [lo, hi]}
 
 
 def main() -> None:
@@ -90,22 +97,22 @@ def main() -> None:
     tab_l.to_csv(OUT / "orientation_labelled.csv", index=False)
     col_l.to_csv(OUT / "colocalisations_labelled.csv", index=False)
     sum_l.to_csv(OUT / "summary_labelled.csv")
-    called_l = sum_l["coloc_direction"][sum_l["coloc_direction"].isin(["pro", "anti"])]
+    called_l = sum_l["coloc_direction"][sum_l["coloc_direction"].isin(["pro", "anti"])] if len(sum_l) else pd.Series(dtype=str)
     ref = lab.loc[called_l.index, "direction"]
     mouse = lab.index[lab["species_support"].fillna("").str.contains("mouse")]
     summary["calibration"] = {
         "labelled_genes": len(labelled),
-        "with_any_qtl_coloc": int(len(sum_l)),
-        "with_direction_call": int(len(called_l)),
-        "with_strong_call": int((sum_l["evidence_tier"] == "strong").sum()),
+        "with_any_qtl_coloc": len(sum_l),
+        "with_direction_call": len(called_l),
+        "with_strong_call": int((sum_l["evidence_tier"] == "strong").sum()) if len(sum_l) else 0,
         "agreement_with_genage_strong_only": agreement(
             called_l[sum_l.loc[called_l.index, "evidence_tier"] == "strong"],
-            ref[sum_l.loc[ref.index, "evidence_tier"] == "strong"]),
+            ref[sum_l.loc[ref.index, "evidence_tier"] == "strong"]) if len(called_l) else agreement(called_l, ref),
         "calls": called_l.value_counts().to_dict(),
         "agreement_with_genage": agreement(called_l, ref),
         "agreement_mouse_supported": agreement(called_l[called_l.index.isin(mouse)], ref[ref.index.isin(mouse)]),
         "auroc_net_coloc_vs_genage": auc((lab.loc[sum_l.index.intersection(labelled), "direction"] == "pro").astype(int),
-                                         sum_l["net"]),
+                                         sum_l["net"]) if len(sum_l) else None,
         "model_oof_p_pro_vs_coloc_call": auc((called_l == "pro").astype(int), scores["p_pro"]),
         "orientation_status_counts": tab_l["status"].value_counts().to_dict(),
     }
@@ -133,13 +140,16 @@ def main() -> None:
         "evidence_tier_counts": out.loc[called_c.index, "evidence_tier"].value_counts().to_dict(),
         "agreement_with_model_lean_strong_only": agreement(strong_c, lean.dropna()),
         "orientation_status_counts": tab_c["status"].value_counts().to_dict(),
-        "calls": out.loc[called_c.index, ["rank", "coloc_direction", "evidence_tier", "n_pro", "n_anti", "tissues_signed",
+        "calls": out.loc[called_c.index, ["rank", "coloc_direction", "evidence_tier", "n_pro", "n_anti",
+                                          "loci_signed", "colocs_signed_unique_lpt", "tissues_signed",
                                           "projects_signed", "direction_lean", "p_pro"]]
                     .round(3).reset_index().to_dict(orient="records"),
     }
     with open(OUT / "summary.json", "w") as fh:
-        json.dump(summary, fh, indent=2, default=lambda o: o.item() if hasattr(o, "item") else str(o))
-    print(json.dumps(summary, indent=2, default=lambda o: o.item() if hasattr(o, "item") else str(o)))
+        json.dump(summary, fh, indent=2, allow_nan=False,
+                  default=lambda o: o.item() if hasattr(o, "item") else str(o))
+    print(json.dumps(summary, indent=2, allow_nan=False,
+                     default=lambda o: o.item() if hasattr(o, "item") else str(o)))
 
 
 if __name__ == "__main__":

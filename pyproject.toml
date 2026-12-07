@@ -3,6 +3,7 @@ name = "lmo"
 version = "0.1.0"
 description = "Multi-omics integration to prioritise novel pro- and anti-longevity human genes"
 readme = "README.md"
+license = { file = "LICENSE" }
 authors = [
     { name = "Prashorst (Eric) Meas" }
 ]
@@ -28,3 +29,14 @@ dev = [
     "pytest>=8.0",
     "ruff>=0.5",
 ]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "C4", "SIM", "BLE", "FURB", "RUF"]
+ignore = ["E501", "B905"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

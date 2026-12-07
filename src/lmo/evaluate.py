@@ -24,6 +24,8 @@ def univariate(X: pd.DataFrame, y: pd.Series, contrast: str) -> pd.DataFrame:
                      "median_case": a.median(), "median_control": b.median(),
                      "auc_effect": u / (len(a) * len(b)), "p": p})
     d = pd.DataFrame(rows)
+    if d.empty:
+        return d
     d["q"] = multipletests(d["p"], method="fdr_bh")[1]
     return d.sort_values("p")
 
@@ -38,9 +40,9 @@ def external_validation(score: pd.Series, labelled: set[str], sets: dict[str, se
         if y.sum() < 5:
             continue
         auc = roc_auc_score(y, s)
-        # Mann-Whitney p for AUROC != 0.5
+        # One-sided Mann-Whitney p for AUROC > 0.5
         p = stats.mannwhitneyu(s[y == 1], s[y == 0], alternative="greater").pvalue
-        top = s.rank(ascending=False) <= 500
+        top = s.rank(ascending=False, method="min") <= 500
         rows.append({"set": name, "n_heldout_in_pool": int(y.sum()), "pool": len(s), "auroc": auc,
                      "p_one_sided": p, "hits_in_top500": int((top & (y == 1)).sum()),
                      "expected_in_top500": 500 * y.mean()})
@@ -62,32 +64,65 @@ def reactome_sets(universe: pd.Index, min_size: int = 10, max_size: int = 500) -
     return out
 
 
-def enrich(hits: set[str], universe: pd.Index, sets: dict[str, tuple[str, set[str]]]) -> pd.DataFrame:
-    N, n = len(universe), len(hits)
+def enrich(hits: set[str], universe: pd.Index, sets: dict[str, tuple[str, set[str]]],
+           min_overlap: int = 3, restrict_to_annotated: bool = True) -> pd.DataFrame:
+    """Hypergeometric pathway enrichment with BH-FDR across ALL tested pathways.
+
+    When restrict_to_annotated is True (default), both background and hits are restricted to
+    genes annotated in at least one pathway in `sets`, avoiding inflation from annotation-rate
+    differences between candidate lists and the genome. BH-FDR is always computed across every
+    non-empty pathway *before* filtering display rows to overlap >= min_overlap.
+    """
+    u_set = set(universe)
+    if restrict_to_annotated and sets:
+        u_set &= set().union(*(g for _, g in sets.values()))
+    h_u = set(hits) & u_set
+    N, n = len(u_set), len(h_u)
+    if N == 0 or n == 0:
+        return pd.DataFrame()
     rows = []
     for pid, (name, genes) in sets.items():
-        k = len(hits & genes)
-        if k < 3:
+        g_u = genes & u_set
+        K = len(g_u)
+        if K == 0:
             continue
-        K = len(genes)
-        p = stats.hypergeom.sf(k - 1, N, K, n)
-        rows.append({"pathway": pid, "name": name, "overlap": k, "set_size": K,
-                     "fold": (k / n) / (K / N), "p": p, "genes": ",".join(sorted(hits & genes))})
+        ov = h_u & g_u
+        k = len(ov)
+        p = 1.0 if k == 0 else float(stats.hypergeom.sf(k - 1, N, K, n))
+        rows.append({"pathway": pid, "name": name, "overlap": k, "set_size": K, "background_n": N,
+                     "fold": (k / n) / (K / N), "p": p, "genes": ",".join(sorted(ov))})
     d = pd.DataFrame(rows)
     if d.empty:
         return d
     d["q"] = multipletests(d["p"], method="fdr_bh")[1]
-    return d.sort_values("p")
+    return d[d["overlap"] >= min_overlap].sort_values("p")
 
 
-def bootstrap_auc(y: np.ndarray, s: np.ndarray, n: int = 1000, seed: int = 1) -> tuple[float, float]:
+def bootstrap_auc(y: np.ndarray, s: np.ndarray, n: int = 1000, seed: int = 1,
+                  groups: np.ndarray | None = None, stratified: bool = False) -> tuple[float, float]:
     rng = np.random.default_rng(seed)
     aucs = []
-    for _ in range(n):
-        i = rng.integers(0, len(y), len(y))
-        if y[i].min() == y[i].max():
-            continue
-        aucs.append(roc_auc_score(y[i], s[i]))
+    if groups is not None:
+        uniq = np.unique(groups)
+        idx_by_g = [np.flatnonzero(groups == g) for g in uniq]
+        for _ in range(n):
+            drawn = rng.integers(0, len(idx_by_g), len(idx_by_g))
+            i = np.concatenate([idx_by_g[j] for j in drawn])
+            if y[i].min() == y[i].max():
+                continue
+            aucs.append(roc_auc_score(y[i], s[i]))
+    elif stratified:
+        pos = np.flatnonzero(y == 1)
+        neg = np.flatnonzero(y == 0)
+        for _ in range(n):
+            i = np.r_[rng.choice(pos, len(pos), replace=True), rng.choice(neg, len(neg), replace=True)]
+            aucs.append(roc_auc_score(y[i], s[i]))
+    else:
+        for _ in range(n):
+            i = rng.integers(0, len(y), len(y))
+            if y[i].min() == y[i].max():
+                continue
+            aucs.append(roc_auc_score(y[i], s[i]))
     return tuple(np.percentile(aucs, [2.5, 97.5]))
 
 
@@ -97,14 +132,14 @@ EV_LAYERS = ["ev_genomics", "ev_transcriptomics", "ev_epigenomics", "ev_proteomi
 def leave_one_layer_out_topk(scores: pd.DataFrame, pool: pd.Index, k: int = 100) -> pd.Series:
     """How many leave-one-evidence-layer-out rankings keep each pool gene in the top k.
 
-    Each variant drops one human evidence layer from the label-free mean, re-ranks it
-    genome-wide, and recombines it with the model-score percentile exactly as the main
-    convergence score does. Returns counts in 0..len(EV_LAYERS) for the pool genes.
+    Each variant drops one human evidence layer from the label-free mean (filling unmeasured
+    proteomics as 0.0 to match integrate.label_free_score), re-ranks it genome-wide, and
+    recombines it with the model-score percentile. Returns counts in 0..len(EV_LAYERS).
     """
     hits = pd.Series(0, index=pool)
     for layer in EV_LAYERS:
         others = [c for c in EV_LAYERS if c != layer]
-        lf = scores[others].mean(axis=1, skipna=True).fillna(0).rank(pct=True)
+        lf = scores[others].fillna(0.0).mean(axis=1).rank(pct=True)
         conv = np.sqrt(scores["pct_longevity"] * lf).loc[pool]
         hits.loc[conv.nlargest(k).index] += 1
     return hits

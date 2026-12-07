@@ -175,7 +175,7 @@ def extract() -> list[dict]:
         if [g for _, _, g, _ in genes] != spec["expected"]:
             raise AssertionError(f"{spec['table']}: genes {[g for _, _, g, _ in genes]}")
 
-        for r, name, gene, cells in genes:
+        for r, _name, gene, cells in genes:
             mean = float(ws[f"{c['mean']}{r}"].value)
             se = float(ws[f"{c['se']}{r}"].value)
             n = int(ws[f"{c['n']}{r}"].value)

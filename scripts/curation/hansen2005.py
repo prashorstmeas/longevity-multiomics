@@ -60,6 +60,7 @@ Author: Prashorst (Eric) Meas.
 from __future__ import annotations
 
 import csv
+import itertools
 import re
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
@@ -171,7 +172,8 @@ def sheet_text(book, sheet) -> list[list[str]]:
 
 def check_against_pict(rows: list[list[str]], pict: bytes, label: str) -> None:
     """The rendered sheet text must equal the text drawn in the printed preview."""
-    squash = lambda s: re.sub(r"\s+", "", s)  # noqa: E731
+    def squash(s: str) -> str:
+        return re.sub(r"\s+", "", s)
     sheet_s = "".join(squash(v) for row in rows for v in row)
     pict_s = "".join(squash(t) for t in pict_text_runs(pict))
     if sheet_s != pict_s:
@@ -255,7 +257,7 @@ def load_s1():
 
 def s1_rows() -> list[dict]:
     rows = []
-    for oid, bk, sh, text in load_s1():
+    for oid, _bk, sh, text in load_s1():
         page = sh.name
         strain = None
         multi_block = sum(1 for r in text if r[1].startswith("Summary of")) > 1
@@ -335,17 +337,17 @@ def s1_rows() -> list[dict]:
                              f"{computed:.1f}")
             panel = f"{page} {strain_short} trial {trial}" if multi_block else f"{page} trial {trial}"
             verbatim = " ".join(v.strip() for v in vals if v.strip())
-            rows.append(dict(
-                source_id="hansen2005", table="Table S1", panel=panel, sequence_name=cosmid,
-                gene_name_as_printed=gene, combined_rnai="0", murphy_class="",
-                strain_background=strain, condition=condition, rnai_mean=rnai_raw, rnai_se="",
-                control_mean=ctrl, pct_of_control=pct, p_value=p, p_is_upper_bound=str(p_ub),
-                significant_p05=sig, effect=effect, verbatim_row=verbatim,
-                notes="; ".join(notes), _n=vals[8], _key=(page, strain, gene),
-                _loc=f"{page} sheet row {r + 1} (object {oid})",
-            ))
+            rows.append({
+                "source_id": "hansen2005", "table": "Table S1", "panel": panel, "sequence_name": cosmid,
+                "gene_name_as_printed": gene, "combined_rnai": "0", "murphy_class": "",
+                "strain_background": strain, "condition": condition, "rnai_mean": rnai_raw, "rnai_se": "",
+                "control_mean": ctrl, "pct_of_control": pct, "p_value": p, "p_is_upper_bound": str(p_ub),
+                "significant_p05": sig, "effect": effect, "verbatim_row": verbatim,
+                "notes": "; ".join(notes), "_n": vals[8], "_key": (page, strain, gene),
+                "_loc": f"{page} sheet row {r + 1} (object {oid})",
+            })
     # Flag repeat trials whose n (deaths/total) is identical to the previous trial.
-    for a, b in zip(rows, rows[1:]):
+    for a, b in itertools.pairwise(rows):
         if a["_key"] == b["_key"] and a["_n"] == b["_n"]:
             for x, other in ((a, b), (b, a)):
                 x["notes"] += (f"; UNCERTAIN: n {x['_n']} identical to the adjacent trial "
@@ -403,16 +405,16 @@ def s2_rows() -> list[dict]:
         if clone == "daf-2":
             notes.append("library daf-2 clone (primer set sjj_Y55D5A_391.b); extension, p and n "
                          "identical to Table S1 Page 1 daf-2 trial 2, likely the same trial")
-        rows.append(dict(
-            source_id="hansen2005", table="Table S2", panel="", sequence_name="",
-            gene_name_as_printed=clone, combined_rnai="0", murphy_class="",
-            strain_background="fer-15(b26); fem-1(hc17)",
-            condition="RNAi feeding from egg; 20 C adult lifespan (eggs incubated at 25 C until "
-                      "adulthood)",
-            rnai_mean="", rnai_se="", control_mean="", pct_of_control=pct, p_value=p,
-            p_is_upper_bound=str(p_ub), significant_p05=sig, effect=effect,
-            verbatim_row=verbatim, notes="; ".join(notes), _loc=f"S2 sheet row {r + 1}",
-        ))
+        rows.append({
+            "source_id": "hansen2005", "table": "Table S2", "panel": "", "sequence_name": "",
+            "gene_name_as_printed": clone, "combined_rnai": "0", "murphy_class": "",
+            "strain_background": "fer-15(b26); fem-1(hc17)",
+            "condition": "RNAi feeding from egg; 20 C adult lifespan (eggs incubated at 25 C until "
+                         "adulthood)",
+            "rnai_mean": "", "rnai_se": "", "control_mean": "", "pct_of_control": pct, "p_value": p,
+            "p_is_upper_bound": str(p_ub), "significant_p05": sig, "effect": effect,
+            "verbatim_row": verbatim, "notes": "; ".join(notes), "_loc": f"S2 sheet row {r + 1}",
+        })
     return rows
 
 

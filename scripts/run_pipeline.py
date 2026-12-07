@@ -14,7 +14,8 @@ from sklearn.metrics import average_precision_score, roc_auc_score
 
 from lmo import evaluate, integrate, literature, model
 from lmo.genes import gene_groups
-from lmo.labels import build_labels, validation_sets
+from lmo.labels import build_labels, paralogue_groups, validation_sets
+from lmo.layers import genomics, opentargets
 from lmo.layers.interactome import RWR, adjacency, communities
 from lmo.paths import PROC, RESULTS
 
@@ -42,16 +43,32 @@ def main(skip_pubmed: bool, augment: bool = False) -> None:
     dir_genes = lab.index[lab["direction"].isin(["pro", "anti"])]
     yB = (lab.loc[dir_genes, "direction"] == "pro").astype(int)
 
+    # ------------------------------------------------------- GWAS audit & coverage
+    sel_gwas = genomics.select_associations(genomics.load_catalog())
+    trait_audit = (sel_gwas.groupby(["family", "DISEASE/TRAIT"]).size().rename("n_assoc")
+                   .reset_index().sort_values(["family", "n_assoc"], ascending=[True, False]))
+    trait_audit.to_csv(RESULTS / "gwas_trait_audit.csv", index=False)
+    ot_cov = opentargets.coverage(sorted(sel_gwas["STUDY ACCESSION"].unique()))
+    ot_cov.to_csv(RESULTS / "opentargets_coverage.csv", index=False)
+
     # ------------------------------------------------------- univariate tests
-    uv = pd.concat([evaluate.univariate(X[PRIMARY + integrate.CURATED], yA, "labelled_vs_unlabelled"),
-                    evaluate.univariate(X[PRIMARY + integrate.CURATED], yB, "pro_vs_anti")])
+    uv_prim = pd.concat([evaluate.univariate(X[PRIMARY], yA, "labelled_vs_unlabelled"),
+                         evaluate.univariate(X[PRIMARY], yB, "pro_vs_anti")])
+    uv_cur = pd.concat([evaluate.univariate(X[integrate.CURATED], yA, "labelled_vs_unlabelled"),
+                        evaluate.univariate(X[integrate.CURATED], yB, "pro_vs_anti")])
+    uv = pd.concat([uv_prim.assign(group="primary"), uv_cur.assign(group="curated")])
     uv.to_csv(RESULTS / "univariate_associations.csv", index=False)
 
     # ------------------------------------------------------ label-free score
+    def _layer_auc(y: pd.Series, series: pd.Series) -> float:
+        ok = series.notna()
+        return float(roc_auc_score(y[ok], series[ok]))
+
     s = ev.loc[uni, "label_free_score"].fillna(0)
     metrics["label_free_score"] = {
         "auroc_task_a": roc_auc_score(yA, s), "auprc_task_a": average_precision_score(yA, s),
-        **{f"auroc_{c}": roc_auc_score(yA, ev.loc[uni, c].fillna(0)) for c in ev.columns if c.startswith("ev_")},
+        # Evaluate ev_proteomics within SomaScan-measured proteins (notna) to avoid platform bias.
+        **{f"auroc_{c}": _layer_auc(yA, ev.loc[uni, c]) for c in ev.columns if c.startswith("ev_")},
     }
     # Does human ageing-omics evidence track the evolutionary distance of the label source?
     sp_support = lab["species_support"].fillna("")
@@ -60,12 +77,14 @@ def main(skip_pubmed: bool, augment: bool = False) -> None:
     for sp_name in ("mouse", "fly", "worm", "yeast"):
         pos = lab.index[sp_support.str.contains(sp_name)]
         idx = pos.append(unl_genes)
-        yy = np.r_[np.ones(len(pos)), np.zeros(len(unl_genes))]
+        yy = pd.Series(np.r_[np.ones(len(pos)), np.zeros(len(unl_genes))], index=idx)
         for c in ["label_free_score", "ev_genomics", "ev_transcriptomics", "ev_epigenomics", "ev_proteomics"]:
-            sc = ev.loc[idx, c].fillna(0).to_numpy()
-            lo, hi = evaluate.bootstrap_auc(yy, sc, n=500)
-            rows.append({"species": sp_name, "n_pos": len(pos), "score": c,
-                         "auroc": roc_auc_score(yy, sc), "ci_lo": lo, "ci_hi": hi})
+            sc = ev.loc[idx, c]
+            ok = sc.notna()
+            yy_ok, sc_ok = yy[ok].to_numpy(), sc[ok].to_numpy()
+            lo, hi = evaluate.bootstrap_auc(yy_ok, sc_ok, n=500)
+            rows.append({"species": sp_name, "n_pos": int(yy_ok.sum()), "score": c,
+                         "auroc": roc_auc_score(yy_ok, sc_ok), "ci_lo": lo, "ci_hi": hi})
     pd.DataFrame(rows).to_csv(RESULTS / "label_free_by_species.csv", index=False)
 
     # ----------------------------------------------------------- task A
@@ -102,24 +121,38 @@ def main(skip_pubmed: bool, augment: bool = False) -> None:
     ablation.to_csv(RESULTS / "task_a_layer_ablation.csv", index=False)
 
     # ----------------------------------------------------------- task B
+    # Use regularised HGB for small-n Task B (default 300-tree HGB severely overfits at n~1,200).
     seedB = {"rwr_pro": yB.astype(bool), "rwr_anti": ~yB.astype(bool)}
-    resB = model.run_cv(X[PRIMARY], yB, rwr, seedB, groups=integrate.LAYERS, permute=True)
+    resB = model.run_cv(X[PRIMARY], yB, rwr, seedB, model_fn=model.hgb_regularised,
+                        groups=integrate.LAYERS, permute=True)
     metrics["task_b_hgb"] = model.summarise_folds(resB.folds)
     resB.folds.to_csv(RESULTS / "task_b_folds.csv", index=False)
     resB.importance.to_csv(RESULTS / "task_b_permutation_importance.csv", index=False)
     resB_lr = model.run_cv(X[PRIMARY], yB, rwr, seedB, model_fn=model.logreg)
     metrics["task_b_logreg"] = model.summarise_folds(resB_lr.folds)
 
-    # -------------------------------- cluster-held-out CV (complex/module leakage)
+    # -------------------------------- cluster- & paralogue-held-out CV
     comm = communities(X.index)
+    para = paralogue_groups(X.index)
     metrics["communities"] = {"n_communities_size_ge5": int((comm.value_counts() >= 5).sum()),
-                              "largest": int(comm.value_counts().max())}
+                              "largest": int(comm.value_counts().max()),
+                              "n_paralogue_groups_size_ge2": int((para.value_counts() >= 2).sum()),
+                              "largest_paralogue_group": int(para.value_counts().max())}
+    omics_cols = [c for c in PRIMARY if c != "net_log_degree"]
+    metrics["task_a_omics_only_gene_cv"] = model.summarise_folds(
+        model.run_cv(X[omics_cols], yA, None, {}).folds)
     metrics["task_a_hgb_community_cv"] = model.summarise_folds(
         model.run_cv(X[PRIMARY], yA, rwr, seedA, cv_groups=comm).folds)
     metrics["task_a_omics_only_community_cv"] = model.summarise_folds(
-        model.run_cv(X[[c for c in PRIMARY if c != "net_log_degree"]], yA, None, {}, cv_groups=comm).folds)
+        model.run_cv(X[omics_cols], yA, None, {}, cv_groups=comm).folds)
+    metrics["task_a_hgb_paralogue_cv"] = model.summarise_folds(
+        model.run_cv(X[PRIMARY], yA, rwr, seedA, cv_groups=para).folds)
     metrics["task_b_hgb_community_cv"] = model.summarise_folds(
-        model.run_cv(X[PRIMARY], yB, rwr, seedB, cv_groups=comm).folds)
+        model.run_cv(X[PRIMARY], yB, rwr, seedB, model_fn=model.hgb_regularised, cv_groups=comm).folds)
+    metrics["task_b_hgb_paralogue_cv"] = model.summarise_folds(
+        model.run_cv(X[PRIMARY], yB, rwr, seedB, model_fn=model.hgb_regularised, cv_groups=para).folds)
+    metrics["task_b_logreg_community_cv"] = model.summarise_folds(
+        model.run_cv(X[PRIMARY], yB, rwr, seedB, model_fn=model.logreg, cv_groups=comm).folds)
 
     # ------------------------------------------------------- gene scores
     scoreA = pd.concat([resA.oof, resA.outside]).rename("p_longevity")
@@ -129,15 +162,6 @@ def main(skip_pubmed: bool, augment: bool = False) -> None:
               .join(ev))
     scores["rank_longevity"] = scores["p_longevity"].rank(ascending=False, method="min").astype(int)
     scores["pct_longevity"] = scores["p_longevity"].rank(pct=True)
-    scores.to_parquet(RESULTS / "gene_scores.parquet")
-
-    # ------------------------------------------------- external validation
-    vs = validation_sets()
-    labelled = set(lab.index[lab["label_any"] == 1])
-    ext = evaluate.external_validation(scores.loc[uni, "p_longevity"], labelled, vs)
-    ext_lf = evaluate.external_validation(scores.loc[uni, "label_free_score"].fillna(0), labelled, vs)
-    ext = pd.concat([ext.assign(score="integrated_model"), ext_lf.assign(score="label_free")])
-    ext.to_csv(RESULTS / "external_validation.csv", index=False)
 
     # ------------------------------------- invertebrate -> mammal transfer test
     # Train only on labels from yeast/worm/fly; test on genes whose evidence includes mouse.
@@ -151,13 +175,14 @@ def main(skip_pubmed: bool, augment: bool = False) -> None:
     yt = yA.loc[testA]
     trainB = dir_genes.difference(mouse)
     testB = dir_genes.intersection(mouse)
-    pB = model.fit_predict(X[PRIMARY], yB, trainB, testB, rwr, seedB)
+    pB = model.fit_predict(X[PRIMARY], yB, trainB, testB, rwr, seedB, model_fn=model.hgb_regularised)
     tr_rows = []
     for src in (["yeast"], ["worm"], ["fly"], ["worm", "fly"], ["yeast", "worm", "fly"]):
-        src_genes = dir_genes[sp_support.loc[dir_genes].apply(lambda v: any(x in v for x in src))].difference(mouse)
+        src_genes = dir_genes[sp_support.loc[dir_genes].apply(lambda v, s=src: any(x in v for x in s))].difference(mouse)
         for use_net in (True, False):
-            pp = model.fit_predict(X[PRIMARY], yB, src_genes, testB, rwr if use_net else None,
-                                   seedB if use_net else {})
+            cols_tr = PRIMARY if use_net else omics_cols
+            pp = model.fit_predict(X[cols_tr], yB, src_genes, testB, rwr if use_net else None,
+                                   seedB if use_net else {}, model_fn=model.hgb_regularised)
             lo, hi = evaluate.bootstrap_auc(yB.loc[testB].to_numpy(), pp.to_numpy(), n=500)
             tr_rows.append({"source": "+".join(src), "network_features": use_net, "n_train": len(src_genes),
                             "train_frac_pro": yB.loc[src_genes].mean(), "mouse_auroc": roc_auc_score(yB.loc[testB], pp),
@@ -170,28 +195,39 @@ def main(skip_pubmed: bool, augment: bool = False) -> None:
         "task_b_auroc_ci95": evaluate.bootstrap_auc(yB.loc[testB].to_numpy(), pB.to_numpy()),
     }
 
-    # --------------------------------------------------------- candidates
+    # --------------------------------------------------------- candidates & external validation
     # Convergent evidence: conserved-mechanism prior (supervised model) x human ageing
     # multi-omics evidence (label-free). Rank product of the two percentiles.
     scores["pct_human_evidence"] = scores["label_free_score"].fillna(0).rank(pct=True)
     scores["convergence_score"] = np.sqrt(scores["pct_longevity"] * scores["pct_human_evidence"])
-    ext_cv = evaluate.external_validation(scores.loc[uni, "convergence_score"], labelled, vs)
-    ext = pd.concat([ext, ext_cv.assign(score="convergence")])
+
+    vs = validation_sets()
+    labelled = set(lab.index[lab["label_any"] == 1])
+    ext = pd.concat([
+        evaluate.external_validation(scores.loc[uni, "p_longevity"], labelled, vs).assign(score="integrated_model"),
+        evaluate.external_validation(scores.loc[uni, "label_free_score"].fillna(0), labelled, vs).assign(score="label_free"),
+        evaluate.external_validation(scores.loc[uni, "convergence_score"], labelled, vs).assign(score="convergence"),
+    ])
     ext.to_csv(RESULTS / "external_validation.csv", index=False)
 
-    # Family-level novelty: share of a gene's HGNC group(s) already labelled.
+    # Family-level novelty: flag if ANY of a gene's HGNC groups has >= 2 other labelled
+    # members AND >= 20% of other members labelled (check per group before deduplicating).
     gg = gene_groups()
     gg = gg.assign(lab=gg["gene"].isin(labelled))
     grp = gg.groupby("group").agg(n=("gene", "size"), n_lab=("lab", "sum"))
     gg = gg.join(grp, on="group")
     gg["n_lab_other"] = gg["n_lab"] - gg["lab"]
     gg["frac_lab_other"] = gg["n_lab_other"] / (gg["n"] - 1).clip(lower=1)
-    fam = gg.sort_values("frac_lab_other", ascending=False).drop_duplicates("gene").set_index("gene")
-    scores = scores.join(fam[["group", "n_lab_other", "frac_lab_other"]].rename(columns={"group": "hgnc_group"}))
-    scores["family_already_labelled"] = (scores["n_lab_other"].fillna(0) >= 2) & (scores["frac_lab_other"].fillna(0) >= 0.2)
+    gg["qualifies"] = (gg["n_lab_other"] >= 2) & (gg["frac_lab_other"] >= 0.2)
+    fam = (gg.sort_values(["qualifies", "frac_lab_other", "n_lab_other"], ascending=False)
+             .drop_duplicates("gene").set_index("gene"))
+    scores = scores.join(fam[["group", "n_lab_other", "frac_lab_other", "qualifies"]]
+                         .rename(columns={"group": "hgnc_group", "qualifies": "family_already_labelled"}))
+    scores["family_already_labelled"] = scores["family_already_labelled"].fillna(False).astype(bool)
     scores.to_parquet(RESULTS / "gene_scores.parquet")
 
-    curated = X[integrate.CURATED].ne(0).any(axis=1)
+    # Exclude every gene in CellAge (including 'Unclear' effect) and significant LongevityMap.
+    curated = X[integrate.CURATED_MEMBERSHIP].ne(0).any(axis=1)
     known = labelled | vs["genage_human_all"] | vs["gendr_dr_genes"] | set(X.index[curated])
     cand = scores[~scores.index.isin(known)].join(X[PRIMARY]).copy()
     prior_pro = yB.mean()
@@ -221,18 +257,25 @@ def main(skip_pubmed: bool, augment: bool = False) -> None:
     }
 
     # --------------------------------------------------------- enrichment
+    # Test each candidate list against its own Reactome-annotated candidate pool with BH-FDR
+    # across all tested pathways (never post-filtering k < 3 before multiple-testing adjustment).
     sets = evaluate.reactome_sets(X.index)
     enr = []
     conv_rank = conv.sort_values("convergence_score", ascending=False)
-    for name, genes in {"model_only_top200": set(cand.sort_values("p_longevity", ascending=False).index[:200]),
-                        "convergent_top200": set(conv_rank.index[:200]),
-                        "convergent_top200_pro_lean": set(conv_rank.query("direction_lean == 'pro-longevity'").index[:200]),
-                        "convergent_top200_anti_lean": set(conv_rank.query("direction_lean == 'anti-longevity'").index[:200]),
-                        }.items():
-        e = evaluate.enrich(genes, X.index, sets)
+    pro_pool = conv_rank.query("direction_lean == 'pro-longevity'").index
+    anti_pool = conv_rank.query("direction_lean == 'anti-longevity'").index
+    gene_sets = {
+        "model_only_top200": (set(cand.sort_values("p_longevity", ascending=False).index[:200]), cand.index),
+        "convergent_top200": (set(conv_rank.index[:200]), conv_rank.index),
+        "convergent_top200_pro_lean": (set(pro_pool[:200]), pro_pool),
+        "convergent_top200_anti_lean": (set(anti_pool[:200]), anti_pool),
+    }
+    for name, (genes_hit, bg_pool) in gene_sets.items():
+        e = evaluate.enrich(genes_hit, bg_pool, sets, restrict_to_annotated=True)
         if not e.empty:
-            enr.append(e.assign(gene_set=name, n_hits=len(genes)))
-    pd.concat(enr).to_csv(RESULTS / "reactome_enrichment.csv", index=False)
+            enr.append(e.assign(gene_set=name, n_hits=len(genes_hit)))
+    if enr:
+        pd.concat(enr).to_csv(RESULTS / "reactome_enrichment.csv", index=False)
 
     with open(RESULTS / "metrics.json", "w") as fh:
         json.dump(metrics, fh, indent=2, default=float)

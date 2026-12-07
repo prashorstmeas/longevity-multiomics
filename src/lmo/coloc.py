@@ -30,16 +30,21 @@ from .paths import RAW
 
 CACHE = RAW / "opentargets" / "coloc"
 DIRECTION_QTL_TYPES = {"eqtl", "sceqtl", "pqtl", "scpqtl"}
+# Only total gene-expression / protein abundance QTLs establish direction; exon-level
+# ("_exon_") and individual-isoform ("_tx_") eQTL Catalogue studies (tagged studyType="eqtl"
+# by Open Targets) are excluded alongside sqtl/tuqtl.
+DIRECTION_QTL_QUANTS = {"ge", "microarray", "sceqtl", "pqtl", "scpqtl"}
 H4_MIN = 0.8
+PALINDROMIC = {frozenset({"A", "T"}), frozenset({"C", "G"})}
 
-# Harmful allele per anchor variant (dbSNP ID -> allele that worsens ageing outcomes).
+# Harmful allele per anchor variant (dbSNP ID -> GRCh38 forward-strand allele that worsens ageing outcomes).
 ANCHORS = {
     "rs429358": ("C", "APOE e4"), "rs7412": ("C", "APOE non-e2 (T = protective e2)"),
     "rs769449": ("A", "APOE e4 tag (A in strong LD with e4)"),
     "rs1421085": ("C", "FTO BMI-raising"), "rs1558902": ("A", "FTO BMI-raising"),
     "rs9939609": ("A", "FTO BMI-raising"), "rs17817449": ("G", "FTO BMI-raising"),
     "rs8050136": ("A", "FTO BMI-raising"), "rs3751812": ("T", "FTO BMI-raising"),
-    "rs16969968": ("A", "CHRNA5 heavier smoking"), "rs1051730": ("T", "CHRNA3 heavier smoking"),
+    "rs16969968": ("A", "CHRNA5 heavier smoking"), "rs1051730": ("A", "CHRNA3 heavier smoking"),
     "rs8034191": ("C", "CHRNA5 heavier smoking"),
     "rs10455872": ("G", "LPA raises Lp(a)"), "rs3798220": ("C", "LPA raises Lp(a)"),
     "rs1333049": ("C", "9p21 CAD risk"), "rs10757278": ("G", "9p21 CAD risk"), "rs4977574": ("G", "9p21 CAD risk"),
@@ -91,9 +96,24 @@ def fetch_credible_set(study_locus_id: str) -> dict:
     return out
 
 
+def classify_qtl_quant(study_type: str | None, study_id: str | None) -> str:
+    """Distinguish total gene-expression eQTLs from exon/isoform quantifications."""
+    st = (study_type or "").lower()
+    sid = (study_id or "").lower()
+    if st != "eqtl":
+        return st
+    if "_tx_" in sid or sid.endswith("_tx"):
+        return "tx"
+    if "_exon_" in sid or sid.endswith("_exon"):
+        return "exon"
+    if "_microarray_" in sid or sid.endswith("_microarray"):
+        return "microarray"
+    return "ge"
+
+
 def expected_orientation(trait: str) -> int | None:
     for pat, o in ORIENTATION_RULES:
-        if re.search(pat, trait, re.I):
+        if re.search(pat, trait, re.IGNORECASE):
             return o
     return None
 
@@ -132,10 +152,14 @@ def lead_colocalisations(genes: list[str], studies: dict[str, dict], min_l2g: fl
                     s = o.get("study") or {}
                     if ((s.get("target") or {}).get("approvedSymbol")) != g:
                         continue
+                    qtl_type = s.get("studyType")
+                    qtl_study_id = s.get("id")
                     rows.append({
                         "gene": g, "l2g": p["score"], "gwas_study": sid, "trait": st["traitFromSource"],
                         "study_locus": cs["studyLocusId"], "lead_variant": (d["variant"] or {}).get("id"),
-                        "gwas_beta": d["beta"], "qtl_type": s.get("studyType"), "qtl_project": s.get("projectId"),
+                        "gwas_beta": d["beta"], "qtl_study_id": qtl_study_id, "qtl_type": qtl_type,
+                        "qtl_quant": classify_qtl_quant(qtl_type, qtl_study_id),
+                        "qtl_project": s.get("projectId"),
                         "tissue": (s.get("biosample") or {}).get("biosampleName"), "condition": s.get("condition"),
                         "method": c["colocalisationMethod"], "h4": c["h4"], "clpp": c["clpp"],
                         "beta_ratio_sign": c["betaRatioSignAverage"], "qtl_beta": o.get("beta"),
@@ -144,11 +168,15 @@ def lead_colocalisations(genes: list[str], studies: dict[str, dict], min_l2g: fl
 
 
 def call_direction(col: pd.DataFrame, orientation: dict[str, int]) -> pd.DataFrame:
-    """Add the per-colocalisation direction call; only strong, signed expression/protein QTLs count."""
+    """Add the per-colocalisation direction call; only strong, signed gene-level eQTL/pQTL count."""
     col = col.copy()
     col["orientation"] = col["gwas_study"].map(orientation)
-    usable = (col["qtl_type"].isin(DIRECTION_QTL_TYPES) & (col["h4"] >= H4_MIN)
-              & col["beta_ratio_sign"].notna() & (col["beta_ratio_sign"] != 0) & col["orientation"].notna())
+    if "qtl_quant" not in col.columns:
+        sids = col["qtl_study_id"] if "qtl_study_id" in col.columns else [None] * len(col)
+        col["qtl_quant"] = [classify_qtl_quant(t, sid) for t, sid in zip(col["qtl_type"], sids)]
+    usable = (col["qtl_type"].isin(DIRECTION_QTL_TYPES) & col["qtl_quant"].isin(DIRECTION_QTL_QUANTS)
+              & (col["h4"] >= H4_MIN) & col["beta_ratio_sign"].notna() & (col["beta_ratio_sign"] != 0)
+              & col["orientation"].notna())
     col["usable_for_direction"] = usable
     s = np.sign(col["beta_ratio_sign"].fillna(0)) * col["orientation"].fillna(0)
     col["direction"] = np.where(usable, np.where(s > 0, "pro", "anti"), "")
@@ -161,10 +189,14 @@ def summarise(col: pd.DataFrame) -> pd.DataFrame:
         n_pro, n_anti = int((u["direction"] == "pro").sum()), int((u["direction"] == "anti").sum())
         n = n_pro + n_anti
         call = "none" if n == 0 else ("pro" if n_pro / n >= 0.8 else "anti" if n_anti / n >= 0.8 else "mixed")
+        is_gene_expr = d["qtl_type"].isin(DIRECTION_QTL_TYPES) & d["qtl_quant"].isin(DIRECTION_QTL_QUANTS)
+        n_uniq = int(u[["study_locus", "qtl_project", "tissue"]].drop_duplicates().shape[0]) if len(u) else 0
         return pd.Series({
-            "loci": d["study_locus"].nunique(), "colocs_all_qtl": len(d),
-            "colocs_strong_expr": int((d["qtl_type"].isin(DIRECTION_QTL_TYPES) & (d["h4"] >= H4_MIN)).sum()),
-            "colocs_signed": n, "n_pro": n_pro, "n_anti": n_anti,
+            "loci": d["study_locus"].nunique(), "loci_signed": u["study_locus"].nunique(),
+            "colocs_all_qtl": len(d),
+            "colocs_strong_expr": int((is_gene_expr & (d["h4"] >= H4_MIN)).sum()),
+            "colocs_signed": n, "colocs_signed_unique_lpt": n_uniq,
+            "n_pro": n_pro, "n_anti": n_anti,
             "tissues_signed": u["tissue"].nunique(), "projects_signed": u["qtl_project"].nunique(),
             "coloc_direction": call,
             "traits": "; ".join(sorted(u["trait"].unique())),
@@ -214,11 +246,15 @@ def exposure_alleles() -> pd.DataFrame:
 def exposure_orientation(study_id: str, cached_study: dict, alleles: pd.DataFrame) -> list[dict]:
     out = []
     for cs in cached_study["credible_sets"]:
-        rs = [r for r in ((cs.get("variant") or {}).get("rsIds") or []) if r in alleles.index]
+        # Skip direct ANCHORS to avoid double-counting shared rsIDs.
+        rs = [r for r in ((cs.get("variant") or {}).get("rsIds") or []) if r in alleles.index and r not in ANCHORS]
         if not rs:
             continue
         d = fetch_credible_set(cs["studyLocusId"])
         v, beta = d["variant"], d["beta"]
+        # Drop palindromic SNPs (A/T or C/G) because GWAS Catalog strand is not guaranteed to match.
+        if frozenset({v.get("referenceAllele"), v.get("alternateAllele")}) in PALINDROMIC:
+            continue
         chrom, pos = v["id"].split("_")[:2]
         if chrom == APOE_REGION[0] and APOE_REGION[1] <= int(pos) <= APOE_REGION[2]:
             continue
@@ -239,17 +275,19 @@ def exposure_orientation(study_id: str, cached_study: dict, alleles: pd.DataFram
 
 
 def locus_specificity(study_loci: list[str]) -> pd.DataFrame:
-    """Other genes with strong expression/protein QTL colocalisation at each lead locus."""
+    """Other genes with strong gene-level expression/protein QTL colocalisation at each lead locus."""
     rows = []
     for sl in study_loci:
         d = fetch_credible_set(sl)
-        genes = {((c["otherStudyLocus"] or {}).get("study") or {}).get("target", {}) and
-                 c["otherStudyLocus"]["study"]["target"]["approvedSymbol"]
-                 for c in d["colocalisation"]
-                 if (((c["otherStudyLocus"] or {}).get("study") or {}).get("studyType") in DIRECTION_QTL_TYPES
-                     and (c["h4"] or 0) >= H4_MIN)}
-        genes.discard(None)
-        rows.append({"study_locus": sl, "genes_with_strong_expr_coloc": ";".join(sorted(g for g in genes if g))})
+        genes = set()
+        for c in d["colocalisation"]:
+            s = (c["otherStudyLocus"] or {}).get("study") or {}
+            st, sid = s.get("studyType"), s.get("id")
+            if st in DIRECTION_QTL_TYPES and classify_qtl_quant(st, sid) in DIRECTION_QTL_QUANTS and (c["h4"] or 0) >= H4_MIN:
+                sym = (s.get("target") or {}).get("approvedSymbol")
+                if sym:
+                    genes.add(sym)
+        rows.append({"study_locus": sl, "genes_with_strong_expr_coloc": ";".join(sorted(genes))})
     return pd.DataFrame(rows)
 
 
@@ -263,13 +301,16 @@ def orientation_table(studies: dict[str, dict], study_ids: list[str]) -> tuple[p
 
     status: confirmed (>= 75% of anchors agree), contradicted (<= 25%), mixed,
     inherited from sibling factors, unverified (definition only), or no rule (e.g. telomere
-    length, decline scores) - only 'contradicted' and 'no rule' studies are unusable.
+    length, decline scores).
     """
     alleles = exposure_alleles()
-    anchors = pd.DataFrame([r for sid in study_ids for r in
-                            anchor_orientation(sid, studies[sid]) + exposure_orientation(sid, studies[sid], alleles)])
-    if anchors.empty:
-        anchors = pd.DataFrame(columns=["study", "implied_orientation"])
+    # Include all cached sibling studies when checking sibling inheritance.
+    check_ids = sorted(set(study_ids) | (SIBLING_STUDIES & set(studies)))
+    all_anchors = pd.DataFrame([r for sid in check_ids for r in
+                                anchor_orientation(sid, studies[sid]) + exposure_orientation(sid, studies[sid], alleles)])
+    if all_anchors.empty:
+        all_anchors = pd.DataFrame(columns=["study", "implied_orientation"])
+    anchors = all_anchors[all_anchors["study"].isin(study_ids)].reset_index(drop=True)
     rows = []
     for sid in study_ids:
         exp = expected_orientation(studies[sid]["traitFromSource"])
@@ -279,7 +320,7 @@ def orientation_table(studies: dict[str, dict], study_ids: list[str]) -> tuple[p
         if exp is None:
             status = "no rule"
         elif n == 0:
-            sib = anchors[anchors["study"].isin(SIBLING_STUDIES)] if sid in SIBLING_STUDIES else anchors.iloc[0:0]
+            sib = all_anchors[all_anchors["study"].isin(SIBLING_STUDIES)] if sid in SIBLING_STUDIES else all_anchors.iloc[0:0]
             status = ("inherited from sibling factors"
                       if len(sib) and (sib["implied_orientation"] == exp).mean() >= 0.8 else "unverified (definition only)")
         else:
@@ -289,8 +330,17 @@ def orientation_table(studies: dict[str, dict], study_ids: list[str]) -> tuple[p
     return pd.DataFrame(rows), anchors
 
 
-def usable_orientation(tab: pd.DataFrame) -> dict[str, int]:
-    ok = tab[~tab["status"].isin(["contradicted", "no rule"])]
+def usable_orientation(tab: pd.DataFrame, allow_unverified: bool = False) -> dict[str, int]:
+    """Return usable study -> orientation mapping.
+
+    By default, only orientation-verified studies ('confirmed' or 'inherited from sibling
+    factors') are returned, excluding contradicted, mixed, and unverified studies (which
+    otherwise admit sign-flipped GWAS Catalog '?' risk-allele studies such as GCST002403/04).
+    """
+    if allow_unverified:
+        ok = tab[~tab["status"].isin(["contradicted", "no rule"])]
+    else:
+        ok = tab[tab["status"].isin(["confirmed", "inherited from sibling factors"])]
     return dict(zip(ok["study"], ok["expected_orientation"].astype(int)))
 
 

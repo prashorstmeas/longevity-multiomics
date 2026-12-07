@@ -14,12 +14,12 @@ Only public study accessions are sent to the API.
 
 import json
 import time
+import urllib.error
 import urllib.request
 
-import numpy as np
 import pandas as pd
 
-from ..genes import map_ensembl, map_symbols, universe
+from ..genes import map_ensembl, map_symbols
 from ..paths import RAW
 
 API = "https://api.platform.opentargets.org/api/v4/graphql"
@@ -51,7 +51,7 @@ def _post(query: str, variables: dict) -> dict:
             if "errors" in out:
                 raise RuntimeError(out["errors"])
             return out["data"]
-        except Exception:
+        except (urllib.error.URLError, TimeoutError, RuntimeError, ValueError, KeyError, json.JSONDecodeError):
             if attempt == 4:
                 raise
             time.sleep(2 ** attempt)
@@ -109,19 +109,3 @@ def coverage(study_ids: list[str]) -> pd.DataFrame:
         rows.append({"study": sid, "trait": d["traitFromSource"], "in_open_targets": d["in_open_targets"],
                      "n_credible_sets": len(d["credible_sets"]), "n_gw_sig_credible_sets": n_sig})
     return pd.DataFrame(rows)
-
-
-def gene_features(sel: pd.DataFrame, min_l2g: float = 0.05) -> pd.DataFrame:
-    """Per family: max L2G and max L2G-weighted -log10 p across genome-wide significant loci.
-
-    sel: output of genomics.select_associations (has 'family' and 'STUDY ACCESSION').
-    """
-    out = pd.DataFrame(index=universe())
-    for fam in ("longevity", "ageing"):
-        ids = sorted(sel.loc[sel["family"] == fam, "STUDY ACCESSION"].unique())
-        t = l2g_table(ids)
-        t = t[(t["p"] <= 5e-8) & (t["l2g"] >= min_l2g)]
-        t = t.assign(w_mlogp=t["l2g"] * (-np.log10(t["p"].clip(lower=1e-300))).clip(upper=50))
-        out[f"l2g_{fam}_max"] = t.groupby("gene")["l2g"].max()
-        out[f"l2g_{fam}_weighted_mlogp"] = t.groupby("gene")["w_mlogp"].max()
-    return out.fillna(0.0)
