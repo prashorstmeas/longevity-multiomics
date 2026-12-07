@@ -1,60 +1,42 @@
 {
-  "label_pro_fraction": 0.3687445127304653,
+  "label_pro_fraction": 0.357487922705314,
   "candidate_top100_pro_calls_at_0.5": {
-    "hgb": 49,
-    "hgb_balanced": 54,
-    "logreg": 46,
-    "logreg_balanced": 70
+    "hgb": 37,
+    "hgb_balanced": 58,
+    "logreg": 48,
+    "logreg_balanced": 63
   },
-  "candidate_p_pro_rank_spearman_hgb_vs_balanced": 0.9691209120912091,
+  "candidate_p_pro_rank_spearman_hgb_vs_balanced": 0.9966156615661564,
   "leads": {
     "RUNX2": {
-      "hgb": 0.919,
-      "hgb_balanced": 0.957,
-      "logreg": 0.881,
-      "logreg_balanced": 0.932
+      "hgb": 0.824,
+      "hgb_balanced": 0.881,
+      "logreg": 0.889,
+      "logreg_balanced": 0.938
     },
     "PLPP3": {
-      "hgb": 0.108,
-      "hgb_balanced": 0.212,
-      "logreg": 0.392,
-      "logreg_balanced": 0.507
-    },
-    "NCALD": {
       "hgb": 0.293,
-      "hgb_balanced": 0.439,
-      "logreg": 0.379,
-      "logreg_balanced": 0.517
-    },
-    "NLGN1": {
-      "hgb": 0.009,
-      "hgb_balanced": 0.017,
-      "logreg": 0.119,
-      "logreg_balanced": 0.176
-    },
-    "FIGN": {
-      "hgb": 0.778,
-      "hgb_balanced": 0.906,
-      "logreg": 0.666,
-      "logreg_balanced": 0.791
-    },
-    "HIVEP3": {
-      "hgb": 0.866,
-      "hgb_balanced": 0.906,
-      "logreg": 0.948,
-      "logreg_balanced": 0.972
-    },
-    "ZFPM2": {
-      "hgb": 0.803,
-      "hgb_balanced": 0.907,
-      "logreg": 0.889,
-      "logreg_balanced": 0.937
+      "hgb_balanced": 0.44,
+      "logreg": 0.47,
+      "logreg_balanced": 0.601
     },
     "HSD17B12": {
-      "hgb": 0.402,
-      "hgb_balanced": 0.517,
-      "logreg": 0.454,
-      "logreg_balanced": 0.569
+      "hgb": 0.267,
+      "hgb_balanced": 0.402,
+      "logreg": 0.443,
+      "logreg_balanced": 0.543
+    },
+    "NCALD": {
+      "hgb": 0.5,
+      "hgb_balanced": 0.605,
+      "logreg": 0.422,
+      "logreg_balanced": 0.57
+    },
+    "NLGN1": {
+      "hgb": 0.067,
+      "hgb_balanced": 0.093,
+      "logreg": 0.153,
+      "logreg_balanced": 0.226
     }
   }
 }

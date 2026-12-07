@@ -4,6 +4,6 @@ GCST011011,Youthful appearance (self-reported),1,2,1,mixed
 GCST90020053,Frailty index,-1,0,0,unverified (definition only)
 GCST90104396,Biological age (BioAge),-1,1,1,confirmed
 GCST90624047,Frailty (Factor 1 - Limited Social Support),-1,0,0,inherited from sibling factors
-GCST90624048,Frailty (Factor 2 - Unhealthy Lifestyle),-1,1,1,confirmed
-GCST90624049,Frailty (Factor 3 - Multimorbidity),-1,12,11,confirmed
-GCST90624050,Frailty (Factor 4 - Metabolic Problems),-1,19,17,confirmed
+GCST90624048,Frailty (Factor 2 - Unhealthy Lifestyle),-1,0,0,inherited from sibling factors
+GCST90624049,Frailty (Factor 3 - Multimorbidity),-1,10,9,confirmed
+GCST90624050,Frailty (Factor 4 - Metabolic Problems),-1,16,15,confirmed

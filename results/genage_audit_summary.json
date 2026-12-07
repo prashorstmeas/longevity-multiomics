@@ -1,6 +1,6 @@
 {
   "rows": 549,
-  "rows_unresolved_to_wormbase": 9,
+  "rows_unresolved_to_wormbase": 7,
   "rows_per_source": {
     "hansen2005": 210,
     "murphy2003": 202,
@@ -8,50 +8,59 @@
     "sinha2014": 5
   },
   "worm_genes_tested": 190,
-  "worm_genes_significant": 164,
+  "worm_genes_significant": 165,
   "worm_genes_significant_by_direction": {
-    "anti": 109,
+    "anti": 110,
     "pro": 47,
     "conflict": 8
   },
-  "significant_in_genage": 115,
-  "significant_missing_from_genage": 49,
+  "significant_in_genage": 119,
+  "significant_missing_from_genage": 46,
+  "missing_by_direction": {
+    "pro": 38,
+    "anti": 7,
+    "conflict": 1
+  },
+  "missing_wildtype_vs_mutant_only": {
+    "wildtype_or_non_mutant": 25,
+    "mutant_only": 21
+  },
   "missing_by_evidence": {
-    "strong": 34,
+    "strong": 31,
     "weak": 15
   },
   "missing_by_source": {
     "murphy2003": 41,
-    "curran2007": 4,
-    "hansen2005": 3,
+    "curran2007": 2,
+    "hansen2005": 2,
     "sinha2014": 1
   },
-  "human_orthologues_of_missing": 45,
-  "human_already_labelled": 25,
-  "human_newly_labelled": 20,
-  "human_newly_labelled_strong": 14,
+  "human_orthologues_of_missing": 42,
+  "human_already_labelled": 24,
+  "human_newly_labelled": 18,
+  "human_newly_labelled_strong": 12,
   "holdout": {
-    "n_new_positive_human_genes": 20,
-    "auroc_p_longevity": 0.5849852914690521,
+    "n_new_positive_human_genes": 18,
+    "auroc_p_longevity": 0.5622188653910708,
     "auroc_ci95": [
-      0.4400994347262953,
-      0.7197439451748049
+      0.39800427795695875,
+      0.7143240889448306
     ],
-    "mannwhitney_p_greater": 0.09413165393284656,
-    "auroc_label_free": 0.4645824578255388,
-    "hits_in_top500": 1,
-    "expected_in_top500": 0.5996282304970918,
-    "direction_n": 20,
+    "mannwhitney_p_greater": 0.18039054679704247,
+    "auroc_label_free": 0.4721030547163478,
+    "hits_in_top500": 2,
+    "expected_in_top500": 0.5432158377595364,
+    "direction_n": 18,
     "direction_n_pro": 15,
-    "direction_auroc_p_pro": 0.32,
+    "direction_auroc_p_pro": 0.5111111111111111,
     "direction_auroc_ci95": [
-      0.05263157894736842,
-      0.646017156862745
+      0.26666666666666666,
+      0.7555555555555555
     ]
   },
   "genage_agreement_where_listed": {
     "anti": {
-      "anti": 95,
+      "anti": 99,
       "pro": 3
     },
     "other": {

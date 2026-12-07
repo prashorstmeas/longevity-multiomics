@@ -69,4 +69,22 @@
 - [ ] Full-text read of the ELOVL2 retina paper (Chen 2020)
 - [ ] Systematic literature screen of the remaining robust candidates (could be one subagent per gene)
 - [ ] Direction: mammal-only training still pending more labels
-- [ ] Coloc calibration has no power (15 labelled genes): consider mouse knockout lifespan data (MGI phenotypes) or human LoF burden direction as an independent direction benchmark
+- [ ] Coloc calibration has no power (4 gene-level orientation-verified genes): consider mouse knockout lifespan data (MGI phenotypes) or human LoF burden direction as an independent direction benchmark
+
+## Repo audit & remediation (07/12/2026)
+- [x] Fix gnomAD v4.1 MANE Select / canonical boolean ranking no-op in `layers/functional.py` (`72.2%` of genes previously got wrong transcript); retain `mis_z` when LOEUF is NaN
+- [x] Fix CellAge `"Unclear"` leak into unlabelled candidates (`cur_in_cellage` flag; removes `THRB` from novel list)
+- [x] Fix EWAS Catalog missing `beta = "-"` coercion (`21.5%` of merged rows preserved as `NaN` rather than hypomethylated) + age-column childhood exclusion
+- [x] Fix `genes.map_symbols()` sentinel guards (`"NA"`/`"NAN"`/`NaN` no longer map to `XK`/`SCN11A`), block non-coding Approved HGNC alias collisions (`GCOM1`/`HLA-H`), prioritise `prev_symbol` over `alias_symbol`, strip HGNC group names, multi-UniProt rescue
+- [x] Fix `labels.py` model-organism symbol resolution (worm NCBI `gene_info`, canonical mouse/fly renames, fly Greek letters: `+109` human labels, removing `NDUFA5`/`EIF2S2` from top 100 and `BMAL1`/`POLA1` from validation); exclude `model` co-annotations (`HRAS`) from `genage_human_mammal_cell_human`; mark `"mixed"` `label_source`
+- [x] Fix `audit.py` GenAge worm ID resolution (symbol/seq before Entrez fallback + `dic-1 -> ints-6` + `nuc-1` tokenisation): fixes false-positive missing calls for `ints-6`/`nuo-3`/`ZC132.3` (`46` missing, `18` newly labelled human genes, `105/110` agreement)
+- [x] Fix `layers/transcriptomics.py` GTEx Hardy modal reference category (drops `89` missing-Hardy samples instead of using `-1` as reference) and `palmer_signature` Q-value clip (`1e-300`)
+- [x] Fix `layers/proteomics.py` duplicate-aptamer winner's curse (equal-weight mean `prot_age_z`), multi-UniProt filter, UniProt fallback (`SEPTIN10`/`PALS2`), and `NT-proBNP -> NPPB`
+- [x] Fix `layers/genomics.py` & `opentargets.py`: exclude `GCST008748` (alcohol use disorder), remove unused `gene_features()`, emit `gwas_trait_audit.csv` and `opentargets_coverage.csv` directly in `run_pipeline.py`
+- [x] Fix `integrate.py` `label_free_score()` zero-inflated GWAS percentile (`_pct_nonzero`), empirical-Bayes probe-density shrinkage, and SomaScan measured-null `/4` vs `/3` penalty; evaluate `ev_proteomics` within measured proteins only
+- [x] Fix `model.py`, `evaluate.py`, `run_pipeline.py`, `direction_reweighting.py`: fix `g` shadowing bug in `run_cv`, regularise Task B HGB (`ECE 0.028`) and align `cv.outside` across scripts (eliminating `0.32` vs `0.44` discrepancy), add paralogue-held-out CV, fix `net_log_degree` in `network_features=False` transfer, fix `family_already_labelled` multi-group logic, fix Reactome BH-FDR over all tested pathways on Reactome-annotated candidate pools
+- [x] Fix `coloc.py` & `run_coloc_candidates.py`: persist `qtl_study_id`, exclude `_tx_` isoform and `_exon_` QTLs from gene-level direction (`ZFPM2`/`NLGN1` drop to `none`), restrict primary calls to orientation-verified studies (blocking `GCST002403`/`04` sign flip), filter palindromic exposure anchors, fix `rs1051730` strand, fix `table_rows_coloc_cols_ref` orientation and RFC-8259 JSON `null` (`allow_nan=False`)
+- [x] Fix `download_data.sh` fresh-clone `mkdir -p data/raw`, atomic temp-file downloads, Europe PMC retry/dir order, EWAS URL double slash; fix `literature.py` `-1` sentinel return leak and `annotate_candidates.py` `0`-hit ambiguity and `0.05` L2G threshold
+- [x] Add `[tool.ruff]` and `[tool.pytest.ini_options]` in `pyproject.toml`, clear all 30 ruff warnings, expand `tests/test_core.py` (13 → 22 tests), rebuild all derived caches, rerun entire pipeline/audit/reweighting/coloc suite, regenerate all 5 figures, and reconcile `README.md` against regenerated outputs
+- [ ] Literature screen of newly promoted 4/4-robust leads (`CHP1`, `FANCE`, `HNRNPM`, `HOXD3`, `EFNB2`, `RPA2`, `MCM4`)
+- [x] Add MIT `LICENSE` (07/12/2026)

@@ -4,15 +4,14 @@ GCST009450,Parental longevity (father's age at death or father's attained age),1
 GCST011011,Youthful appearance (self-reported),1.0,2,1,mixed
 GCST90014290,Intrinsic epigenetic age acceleration,-1.0,0,0,unverified (definition only)
 GCST90014292,DNA methylation PhenoAge acceleration,-1.0,0,0,unverified (definition only)
-GCST90014296,Intrinsic epigenetic age acceleration,-1.0,0,0,unverified (definition only)
 GCST90020053,Frailty index,-1.0,0,0,unverified (definition only)
-GCST90094903,Facial wrinkles (under eye),-1.0,0,0,unverified (definition only)
-GCST90104396,Biological age (BioAge),-1.0,1,1,confirmed
-GCST90435144,Telomere length (principal component 1),,5,0,no rule
-GCST90624046,Frailty (General Factor),-1.0,5,5,confirmed
+GCST90103979,Telomere length,,0,0,no rule
+GCST90104395,Biological age (PhenoAge),-1.0,1,1,confirmed
+GCST90435144,Telomere length (principal component 1),,4,0,no rule
+GCST90624046,Frailty (General Factor),-1.0,4,4,confirmed
 GCST90624047,Frailty (Factor 1 - Limited Social Support),-1.0,0,0,inherited from sibling factors
-GCST90624048,Frailty (Factor 2 - Unhealthy Lifestyle),-1.0,1,1,confirmed
-GCST90624049,Frailty (Factor 3 - Multimorbidity),-1.0,12,11,confirmed
-GCST90624050,Frailty (Factor 4 - Metabolic Problems),-1.0,19,17,confirmed
+GCST90624048,Frailty (Factor 2 - Unhealthy Lifestyle),-1.0,0,0,inherited from sibling factors
+GCST90624049,Frailty (Factor 3 - Multimorbidity),-1.0,10,9,confirmed
+GCST90624050,Frailty (Factor 4 - Metabolic Problems),-1.0,16,15,confirmed
 GCST90624051,Frailty (Factor 5 - Poorer Cognition),-1.0,5,3,mixed
 GCST90709782,Leukocyte telomere length,,1,0,no rule
