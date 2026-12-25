@@ -1,5 +1,7 @@
 # Multi-omics integration for human longevity genes
 
+[![CI](https://github.com/prashorstmeas/longevity-multiomics/actions/workflows/ci.yml/badge.svg)](https://github.com/prashorstmeas/longevity-multiomics/actions/workflows/ci.yml)
+
 Prioritising novel pro- and anti-longevity human genes by integrating human genetics, transcriptomics,
 epigenomics, plasma proteomics, functional-genomic constraint and the interactome, anchored to
 experimentally manipulated longevity genes from model organisms.

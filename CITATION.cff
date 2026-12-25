@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use this pipeline or candidate prioritisation results, please cite this repository."
+type: software
+title: "Multi-omics integration for human longevity genes"
+version: 1.0.0
+date-released: "2026-12-16"
+license: MIT
+repository-code: "https://github.com/prashorstmeas/longevity-multiomics"
+url: "https://prashorstmeas.github.io/#fig-01"
+authors:
+  - family-names: Meas
+    given-names: "Prashorst (Eric)"
+    email: measprashorst@gmail.com
+    affiliation: "Monash University"
+keywords:
+  - bioinformatics
+  - longevity
+  - ageing
+  - multi-omics
+  - gwas
+  - proteomics
+  - epigenetics
