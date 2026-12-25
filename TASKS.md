@@ -64,7 +64,7 @@
 - [x] Direction class reweighting (18/10/2026): AUROC unchanged everywhere; calibration shifts toward pro; no gain on mouse transfer or audit hold-out; unweighted kept
 - [x] eQTL colocalisation direction for the leads (18/10/2026): ZFPM2 anti (28/32, 19 tissues, gene-specific locus); HSD17B12 pro (5/6, agrees with worm/fly); others none/mixed; trait orientation anchor-checked
 - [x] Coloc direction across all 100 candidates (18/10/2026): 14 called (5 strong); model lean agrees with 1/4 strong; calibration vs GenAge 7/15 (chance); 3 parental-longevity attained-age GWAS coded higher=earlier death, auto-excluded
-- [ ] Verify Atkins 2021 frailty-index orientation (no anchor found) and Roberts 2020 youthful-appearance coding from the papers
+- [x] Verify Atkins 2021 frailty-index orientation (`PMC8441299`, confirmed higher = worse, `-1`) and Roberts 2020 youthful-appearance coding (`PMC7685007`, confirmed `1 = younger / 0.5 = own age / 0 = older`, `+1`; mixed anchor explained by adiposity/facial-fullness pleiotropy) from primary full texts (25/12/2026)
 - [ ] Extend audit to Hamilton 2005 / Lee 2003 if supplements become retrievable
 - [ ] Full-text read of the ELOVL2 retina paper (Chen 2020)
 - [ ] Systematic literature screen of the remaining robust candidates (could be one subagent per gene)
@@ -86,5 +86,5 @@
 - [x] Fix `coloc.py` & `run_coloc_candidates.py`: persist `qtl_study_id`, exclude `_tx_` isoform and `_exon_` QTLs from gene-level direction (`ZFPM2`/`NLGN1` drop to `none`), restrict primary calls to orientation-verified studies (blocking `GCST002403`/`04` sign flip), filter palindromic exposure anchors, fix `rs1051730` strand, fix `table_rows_coloc_cols_ref` orientation and RFC-8259 JSON `null` (`allow_nan=False`)
 - [x] Fix `download_data.sh` fresh-clone `mkdir -p data/raw`, atomic temp-file downloads, Europe PMC retry/dir order, EWAS URL double slash; fix `literature.py` `-1` sentinel return leak and `annotate_candidates.py` `0`-hit ambiguity and `0.05` L2G threshold
 - [x] Add `[tool.ruff]` and `[tool.pytest.ini_options]` in `pyproject.toml`, clear all 30 ruff warnings, expand `tests/test_core.py` (13 → 22 tests), rebuild all derived caches, rerun entire pipeline/audit/reweighting/coloc suite, regenerate all 5 figures, and reconcile `README.md` against regenerated outputs
-- [ ] Literature screen of newly promoted 4/4-robust leads (`CHP1`, `FANCE`, `HNRNPM`, `HOXD3`, `EFNB2`, `RPA2`, `MCM4`)
+- [x] Literature, Alliance orthologue, and Open Targets mouse-phenotype/tractability screen of newly promoted 4/4-robust leads (`CHP1`, `FANCE`, `HNRNPM`, `HOXD3`, `EFNB2`, `RPA2`, `MCM4`) in `results/lead_dossiers_v1.1.csv` + README (25/12/2026)
 - [x] Add MIT `LICENSE` (07/12/2026)

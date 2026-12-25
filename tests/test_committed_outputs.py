@@ -66,3 +66,13 @@ def test_publication_figures_present_and_nonempty():
         fp = FIGURES / name
         assert fp.exists(), f"Missing committed figure: {fp}"
         assert fp.stat().st_size > 10_000, f"Figure unexpectedly small: {fp}"
+
+
+def test_v11_lead_dossiers_match_top100():
+    dossiers = pd.read_csv(RESULTS / "lead_dossiers_v1.1.csv")
+    top100 = pd.read_csv(RESULTS / "novel_candidates_convergent_top100.csv")
+    assert len(dossiers) == 7
+    assert dossiers["gene"].is_unique
+    assert set(dossiers["gene"]).issubset(set(top100["gene"]))
+    assert dossiers["ensembl_id"].str.startswith("ENSG").all()
+    assert not dossiers[["gene", "ensembl_id", "alliance_orthologues", "audit_summary"]].isna().any().any()

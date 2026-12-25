@@ -125,6 +125,7 @@ def test_gene_weighted_loci_uses_l2g_and_splits_positional_fallback(monkeypatch)
         return pd.DataFrame([r for r in rows if r["study"] in ids], columns=cols)
 
     monkeypatch.setattr(opentargets, "l2g_table", fake_l2g)
+    monkeypatch.setattr(genomics, "map_symbols", lambda s: pd.Series(s, index=s.index))
     sel = pd.DataFrame({"family": ["longevity", "longevity"],
                         "STUDY ACCESSION": ["GCST_COVERED", "GCST_UNCOVERED"],
                         "MAPPED_GENE": ["SH2B3 - ATXN2", "TP53 - WRAP53"],
